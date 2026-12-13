@@ -3,114 +3,101 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#f6f4ef" />
+  <meta name="theme-color" content="#f4eee3" />
   <title>FairRide LK · One fair meter for every tuk-tuk ride</title>
   <meta name="description" content="An open-source public platform for Sri Lanka: passengers scan the driver's QR and both phones show the same GPS meter, priced by the official government rate." />
   <link rel="icon" href="/assets/icon.svg" type="image/svg+xml" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;600;800&family=Instrument+Sans:wght@400;500;600;700&family=Noto+Sans+Sinhala:wght@400;600;700&family=Noto+Sans+Tamil:wght@400;600;700&family=Instrument+Serif:ital@0;1&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;600;800&family=Instrument+Sans:wght@400;500;600;700&family=Noto+Sans+Sinhala:wght@400;600;700&family=Noto+Sans+Tamil:wght@400;600;700&family=Unbounded:wght@500;700;800&display=swap" />
   <link rel="stylesheet" href="/assets/app.css" />
   <style>
+    .nav-links { display: flex; gap: 22px; align-items: center; font-weight: 600; font-size: .92rem; }
+    .nav-links a { text-decoration: none; color: var(--muted); }
+    .nav-links a:hover { color: var(--ink); }
+    @media (max-width: 820px) { .nav-links a:not(.btn) { display: none; } }
+
+    .hero { display: grid; grid-template-columns: 1.15fr .85fr; gap: clamp(24px, 5vw, 64px); align-items: center; padding-top: clamp(28px, 6vw, 72px); padding-bottom: clamp(28px, 6vw, 72px); }
+    @media (max-width: 900px) { .hero { grid-template-columns: 1fr; } }
+    .hero h1 { font-size: clamp(2.5rem, 7.4vw, 5.2rem); line-height: .95; letter-spacing: -.05em; margin: 16px 0 18px; }
+    .hero h1 em { font-style: normal; color: var(--maroon); position: relative; white-space: nowrap; }
+    .hero h1 em::after { content: ""; position: absolute; left: -.04em; right: -.04em; bottom: .02em; height: .26em; background: var(--saffron); z-index: -1; border-radius: 4px; transform: skewX(-8deg); }
+    .lede { font-size: clamp(1.05rem, 2vw, 1.2rem); color: var(--muted); max-width: 46ch; margin: 0 0 26px; }
+    .roles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 560px; }
+    @media (max-width: 520px) { .roles { grid-template-columns: 1fr; } }
+    .role-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 18px 20px; border-radius: 20px; text-decoration: none; transition: transform .15s var(--ease), box-shadow .2s; box-shadow: inset 0 -4px 0 rgba(0,0,0,.2); }
+    .role-btn:hover { transform: translateY(-2px); }
+    .role-btn small { font-weight: 600; opacity: .75; font-size: .82rem; }
+    .role-btn b { font: 700 1.15rem var(--f-display); letter-spacing: -.03em; display: flex; align-items: center; gap: 8px; }
+    .role-btn b svg { width: 20px; height: 20px; transition: transform .2s var(--ease); }
+    .role-btn:hover b svg { transform: translateX(4px); }
+    .role-btn.pax { background: var(--saffron); color: var(--ink); }
+    .role-btn.drv { background: var(--ink); color: var(--paper); }
+    .role-btn.drv small { color: #b7ad9b; opacity: 1; }
+    .fine { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 18px; font-size: .86rem; color: var(--muted); }
+    .fine span { display: inline-flex; gap: 6px; align-items: center; }
+    .fine svg { width: 16px; height: 16px; color: var(--leaf); }
+
+    /* phone mock */
+    .stage { position: relative; display: grid; place-items: center; min-height: 560px; }
     main { overflow-x: clip; }
-    .wrap { max-width: 1240px; }
+    .stage::before { content: ""; position: absolute; width: min(420px, 100vw); height: min(420px, 100vw); border-radius: 50%; background: radial-gradient(circle, rgba(255,176,0,.35), transparent 65%); filter: blur(10px); }
+    .phone { position: relative; width: 300px; border-radius: 44px; padding: 12px; background: var(--ink); box-shadow: 0 40px 80px -30px rgba(21,19,15,.6), inset 0 0 0 2px #3b362d; transform: rotate(-3deg); animation: float 6s ease-in-out infinite; }
+    @keyframes float { 50% { transform: rotate(-3deg) translateY(-10px); } }
+    .screen { border-radius: 34px; overflow: hidden; background: var(--paper); padding: 34px 14px 16px; position: relative; }
+    .screen::before { content: ""; position: absolute; top: 10px; left: 50%; transform: translateX(-50%); width: 90px; height: 22px; border-radius: 99px; background: var(--ink); }
+    .screen .meter { border-radius: 22px; padding: 14px; }
+    .screen .meter-glass { margin: 10px 0 10px; padding: 12px; }
+    .screen .lcd .val { font-size: 3rem; }
+    .screen .meter-stats b { font-size: .9rem; }
+    .screen .meter-stats > div { padding: 7px 8px; }
+    .mini-driver { display: flex; gap: 10px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 10px; margin-top: 10px; }
+    .mini-driver .avatar { width: 42px; height: 42px; border-radius: 13px; font-size: .95rem; }
+    .mini-driver .plate { font-size: .7rem; }
+    .sticker { position: absolute; z-index: 3; padding: 10px 14px; border-radius: 14px; font-weight: 700; box-shadow: var(--shadow); }
+    .sticker.s1 { right: -6px; top: 70px; background: var(--card); transform: rotate(6deg); border: 1px solid var(--line); }
+    .sticker.s1 b { display: block; font: 800 1.2rem var(--f-mono); color: var(--maroon); }
+    .sticker.s2 { left: -10px; bottom: 90px; background: var(--leaf); color: #fff; transform: rotate(-5deg); display: flex; gap: 8px; align-items: center; }
+    .sticker.s2 svg { width: 18px; height: 18px; }
+    @media (max-width: 900px) { .stage { min-height: 520px; } .sticker.s1 { right: 2%; } .sticker.s2 { left: 2%; } }
 
-    /* ---- top bar ---- */
-    .nav-links { display: flex; gap: 6px; align-items: center; margin-left: auto; }
-    .nav-links a:not(.btn) { text-decoration: none; color: var(--muted); font-weight: 600; font-size: .92rem; padding: 9px 13px; border-radius: 999px; }
-    .nav-links a:not(.btn):hover { color: var(--ink); background: var(--paper-2); }
-    @media (max-width: 860px) { .nav-links a:not(.btn) { display: none; } }
+    /* sections */
+    .band { padding: clamp(48px, 8vw, 96px) 0; }
+    .band.dark { background: var(--ink); color: var(--paper); }
+    .band.dark .muted { color: #b7ad9b; }
+    .section-head { max-width: 720px; margin-bottom: 32px; }
+    .section-head h2 { font-size: clamp(1.7rem, 4vw, 2.6rem); line-height: 1.05; letter-spacing: -.04em; margin-top: 10px; }
+    .steps-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; counter-reset: st; }
+    @media (max-width: 820px) { .steps-grid { grid-template-columns: 1fr; } }
+    .step { position: relative; padding: 26px 22px 22px; border-radius: var(--r-lg); background: var(--ink-2); border: 1px solid var(--ink-4); counter-increment: st; }
+    .step::before { content: "0" counter(st); font: 800 3.2rem var(--f-mono); color: var(--saffron); letter-spacing: -.06em; display: block; line-height: 1; margin-bottom: 18px; }
+    .step h3 { font: 700 1.15rem var(--f-display); letter-spacing: -.03em; margin-bottom: 6px; }
+    .who { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    @media (max-width: 900px) { .who { grid-template-columns: 1fr; } }
+    .who .card { display: flex; flex-direction: column; gap: 10px; }
+    .who .card ul { margin: 0; padding-left: 18px; color: var(--muted); }
+    .who .card li { margin: 4px 0; }
+    .who .card .btn { margin-top: auto; }
+    .who .ic { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; background: var(--saffron-soft); color: #7a5300; }
+    .who .ic svg { width: 24px; height: 24px; }
+    .facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    @media (max-width: 900px) { .facts { grid-template-columns: 1fr 1fr; } }
+    .fact { padding: 20px; border-radius: var(--r-lg); border: 1.5px solid var(--line-2); }
+    .fact b { display: block; font: 800 clamp(1.6rem, 4vw, 2.2rem) var(--f-mono); letter-spacing: -.05em; }
+    .fact span { color: var(--muted); font-size: .9rem; }
+    .cta { display: grid; grid-template-columns: 1fr auto; gap: 20px; align-items: center; padding: clamp(24px, 4vw, 40px); border-radius: 32px; background: var(--saffron); box-shadow: inset 0 -6px 0 rgba(0,0,0,.15); }
+    .cta h2 { font-size: clamp(1.5rem, 3.6vw, 2.3rem); letter-spacing: -.04em; line-height: 1.05; }
+    @media (max-width: 700px) { .cta { grid-template-columns: 1fr; } }
+    .site-foot .foot { border-top: 0; margin-top: 0; }
+    .site-foot { border-top: 1px solid var(--line); }
     @media (max-width: 520px) { .nav-links .btn.ghost { display: none; } }
-
-    /* ---- hero: centred statement, then the real product ---- */
-    .hero { text-align: center; padding: clamp(56px, 11vw, 140px) 0 clamp(36px, 6vw, 64px); }
-    .pill { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px 7px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); font-size: .84rem; font-weight: 600; text-decoration: none; }
-    .pill b { background: var(--ink); color: #fff; border-radius: 999px; padding: 3px 9px; font-size: .72rem; letter-spacing: .04em; }
-    .pill svg { width: 15px; height: 15px; color: var(--muted); }
-    .hero h1 { font-size: clamp(2.9rem, 9.2vw, 7.4rem); line-height: .95; letter-spacing: -.055em; margin: 26px auto 24px; max-width: 13ch; }
-    .hero h1 em { padding-right: .06em; }
-    .hero .lede { font-size: clamp(1.05rem, 2vw, 1.25rem); color: var(--muted); max-width: 44ch; margin: 0 auto; }
-    .hero .ctas { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 34px; }
-    .hero .ctas svg { width: 18px; height: 18px; }
-    .assure { display: flex; gap: 6px 22px; justify-content: center; flex-wrap: wrap; margin-top: 22px; font-size: .86rem; color: var(--muted); }
-    .assure span { display: inline-flex; gap: 6px; align-items: center; }
-    .assure svg { width: 15px; height: 15px; color: var(--leaf); }
-
-    .showcase { position: relative; border-radius: var(--r-xl); background: var(--paper-2); border: 1px solid var(--line); padding: clamp(18px, 4vw, 48px); display: grid; grid-template-columns: 1.1fr .9fr; gap: clamp(14px, 3vw, 28px); align-items: stretch; overflow: hidden; }
-    .showcase::before { content: ""; position: absolute; width: 60%; aspect-ratio: 1; left: -10%; top: -40%; background: radial-gradient(closest-side, rgba(255,176,0,.28), transparent); pointer-events: none; }
-    .showcase > * { position: relative; }
-    .side-cards { display: grid; gap: clamp(14px, 3vw, 20px); align-content: start; }
-    .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 20px; }
-    .panel .row { gap: 14px; }
-    .panel .avatar { width: 52px; height: 52px; border-radius: 16px; }
-    .panel h3 { font-size: 1.05rem; }
-    .receipt-mini { font-family: var(--f-mono); font-size: .88rem; }
-    .receipt-mini div { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px dashed var(--line-2); }
-    .receipt-mini div:last-child { border: 0; font-weight: 800; font-size: 1rem; }
-    .cap { display: flex; justify-content: space-between; gap: 12px; margin-top: 14px; font-size: .82rem; color: var(--muted); }
-
-    /* ---- marquee of facts (static hairline row) ---- */
-    .facts-row { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin-top: clamp(48px, 8vw, 96px); }
-    .facts-row > div { padding: 22px 20px; border-left: 1px solid var(--line); }
-    .facts-row > div:first-child { border-left: 0; padding-left: 0; }
-    .facts-row b { display: block; font: 600 clamp(1.7rem, 3.6vw, 2.6rem)/1 var(--f-display); letter-spacing: -.045em; }
-    .facts-row span { display: block; color: var(--muted); font-size: .86rem; margin-top: 8px; max-width: 26ch; }
-
-    /* ---- editorial sections ---- */
-    .sec { padding: clamp(72px, 12vw, 160px) 0 0; }
-    .sec-head { display: grid; grid-template-columns: 1fr 1.2fr; gap: 24px 48px; align-items: end; margin-bottom: clamp(32px, 5vw, 56px); }
-    .sec-head h2 { font-size: clamp(2rem, 5.2vw, 4rem); line-height: 1; letter-spacing: -.05em; }
-    .sec-head p { color: var(--muted); font-size: 1.08rem; margin: 0; max-width: 46ch; }
-    .cols { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--ink); }
-    .cols > * { padding: 26px 28px 8px 0; border-right: 1px solid var(--line); margin-right: 28px; }
-    .cols > *:last-child { border-right: 0; margin-right: 0; }
-    .num { font-family: var(--f-mono); font-size: .78rem; color: var(--muted); letter-spacing: .1em; }
-    .cols h3 { font: 600 1.35rem/1.15 var(--f-display); letter-spacing: -.03em; margin: 26px 0 10px; }
-    .cols p { color: var(--muted); margin: 0; }
-
-    .who a { display: flex; flex-direction: column; text-decoration: none; color: inherit; }
-    .who ul { list-style: none; padding: 0; margin: 14px 0 22px; display: grid; gap: 8px; color: var(--muted); }
-    .who li { display: flex; gap: 10px; }
-    .who li::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--saffron); margin-top: .6em; flex: none; }
-    .who .go { margin-top: auto; display: inline-flex; gap: 8px; align-items: center; font-weight: 600; padding-bottom: 18px; }
-    .who .go svg { width: 18px; height: 18px; transition: transform .2s var(--ease); }
-    .who a:hover .go svg { transform: translateX(4px); }
-    .who a:hover h3 { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
-
-    /* ---- closing statement ---- */
-    .close { margin-top: clamp(72px, 12vw, 160px); border-radius: var(--r-xl); background: var(--ink); color: #f6f4ef; padding: clamp(36px, 7vw, 88px); display: grid; grid-template-columns: 1.4fr 1fr; gap: 28px; align-items: end; position: relative; overflow: hidden; }
-    .close::after { content: ""; position: absolute; width: 50%; aspect-ratio: 1; right: -15%; bottom: -60%; background: radial-gradient(closest-side, rgba(255,176,0,.35), transparent); }
-    .close h2 { font-size: clamp(2.2rem, 6vw, 4.6rem); line-height: .98; letter-spacing: -.05em; position: relative; z-index: 1; }
-    .close h2 em { color: var(--saffron); }
-    .close .right { position: relative; z-index: 1; }
-    .close p { color: #b9b2a5; margin: 0 0 22px; }
-    .close .btn.ghost { color: #f6f4ef; box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); }
-    .close .ctas { display: flex; gap: 10px; flex-wrap: wrap; }
-    .site-foot { margin-top: clamp(48px, 8vw, 96px); }
-    .site-foot .foot { border-top: 1px solid var(--line); margin-top: 0; }
-
-    @media (max-width: 900px) {
-      .showcase { grid-template-columns: 1fr; }
-      .sec-head { grid-template-columns: 1fr; }
-      .cols { grid-template-columns: 1fr; }
-      .cols > * { border-right: 0; margin-right: 0; border-bottom: 1px solid var(--line); padding: 22px 0 18px; }
-      .cols > *:last-child { border-bottom: 0; }
-      .cols h3 { margin-top: 12px; }
-      .facts-row { grid-template-columns: 1fr 1fr; }
-      .facts-row > div:nth-child(3) { border-left: 0; padding-left: 0; }
-      .facts-row > div:nth-child(n+3) { border-top: 1px solid var(--line); }
-      .close { grid-template-columns: 1fr; }
-    }
-    @media (max-width: 520px) {
-      .hero .ctas .btn { flex: 1 1 100%; }
-      .facts-row > div { padding: 18px 12px; }
-    }
   </style>
 </head>
 <body>
+  <div class="stripe"></div>
   <header class="topbar">
     <div id="brand"></div>
-    <nav class="nav-links" aria-label="Main">
+    <nav class="nav-links">
       <a href="#how">How it works</a>
       <a href="#who">Who it's for</a>
       <a href="/stats.html">Open data</a>
@@ -119,143 +106,134 @@
     </nav>
   </header>
 
-  <main class="wrap">
-    <!-- hero -->
-    <section class="hero reveal">
-      <a class="pill" href="/stats.html"><b>OPEN</b>Public, open-source platform for Sri Lanka <span data-ic="arrow"></span></a>
-      <h1>One fair meter for <em>every</em> tuk&#8209;tuk ride.</h1>
-      <p class="lede">The passenger scans the driver’s QR. Both phones show the same GPS meter, priced at the official government rate. No haggling, nothing to install.</p>
-      <div class="ctas">
-        <a class="btn saffron lg" href="/passenger.html">Get a fair fare <span data-ic="arrow"></span></a>
-        <a class="btn ghost lg" href="/driver.html">I drive a tuk-tuk</a>
+  <main>
+    <section class="wrap hero">
+      <div class="reveal">
+        <span class="chip dark"><span class="dot"></span>Open-source public platform · Sri Lanka</span>
+        <h1>Every tuk-tuk ride. One <em>fair</em> meter.</h1>
+        <p class="lede">The passenger scans the driver's QR code. Both phones run the same GPS meter, priced by the official government rate. No haggling, no app to install.</p>
+        <div class="roles">
+          <a class="role-btn pax" href="/passenger.html"><small>I'm a passenger</small><b>Get a fair fare <span data-ic="arrow"></span></b></a>
+          <a class="role-btn drv" href="/driver.html"><small>I'm a tuk-tuk driver</small><b>Driver sign in <span data-ic="arrow"></span></b></a>
+        </div>
+        <div class="fine">
+          <span data-ic2="check">Official RPTA rates</span>
+          <span data-ic2="check">Verified drivers</span>
+          <span data-ic2="check">SOS and trip sharing</span>
+        </div>
       </div>
-      <div class="assure"><span data-ic2="check">Official RPTA rates</span><span data-ic2="check">Verified drivers</span><span data-ic2="check">සිංහල · தமிழ் · English</span></div>
-    </section>
 
-    <!-- the real product, level and calm -->
-    <section class="showcase reveal" aria-label="What passengers and drivers see">
-      <div>
-        <div class="meter">
-          <div class="meter-top"><span class="meter-label">Fare so far</span><span class="status-pill live"><i class="dot pulse"></i>Live</span></div>
-          <div class="meter-glass"><div class="lcd"><span class="cur">RS</span><span class="val" id="demoFare" data-ghost="888">110</span></div></div>
-          <div class="meter-stats">
-            <div><span>Distance</span><b id="demoKm">0.00</b></div>
-            <div><span>Time</span><b id="demoTime">0:00</b></div>
-            <div><span>Estimate</span><b>407</b></div>
-          </div>
-          <div class="meter-bar"><i id="demoBar"></i></div>
-        </div>
-        <div class="cap"><span>Fort → Galle Face Green · 4.3 km</span><span id="rateCap">Rs. 110 first km, then Rs. 90/km</span></div>
-      </div>
-      <div class="side-cards">
-        <div class="panel">
-          <div class="row">
-            <div class="avatar">SP</div>
-            <div class="grow"><h3>Sunil Perera</h3><div style="margin-top:6px"><span class="plate"><span class="prov">WP</span><span class="no">CAB-9876</span></span></div></div>
-          </div>
-          <div style="margin-top:14px"><span class="chip leaf"><span data-ic="shield"></span>Verified by the fare authority</span></div>
-        </div>
-        <div class="panel">
-          <span class="eyebrow">Receipt</span>
-          <div class="receipt-mini" style="margin-top:10px">
-            <div><span>First km</span><span id="rcFirst">Rs. 110</span></div>
-            <div><span>Next 3.3 km</span><span id="rcExtra">Rs. 297</span></div>
-            <div><span>Total</span><span id="rcTotal">Rs. 407</span></div>
+      <div class="stage" aria-hidden="true">
+        <div class="sticker s1"><span class="muted small">First km</span><b id="stFirst">Rs. 110</b><span class="muted small" id="stPer">then Rs. 90/km</span></div>
+        <div class="sticker s2"><span data-ic="shield"></span>Verified driver</div>
+        <div class="phone">
+          <div class="screen">
+            <div class="meter">
+              <div class="meter-top"><span class="meter-label">Fare so far</span><span class="status-pill live"><i class="dot pulse"></i>Live</span></div>
+              <div class="meter-glass"><div class="lcd"><span class="cur">RS</span><span class="val" id="demoFare" data-ghost="888">110</span></div></div>
+              <div class="meter-stats">
+                <div><span>km</span><b id="demoKm">0.00</b></div>
+                <div><span>Time</span><b id="demoTime">0:00</b></div>
+                <div><span>Est.</span><b>407</b></div>
+              </div>
+              <div class="meter-bar"><i id="demoBar"></i></div>
+            </div>
+            <div class="mini-driver">
+              <div class="avatar">SP</div>
+              <div><b style="font-size:.9rem">Sunil Perera</b><div style="margin-top:4px"><span class="plate"><span class="prov">WP</span><span class="no">CAB-9876</span></span></div></div>
+            </div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- facts -->
-    <section class="facts-row" aria-label="Key facts">
-      <div><b>2022</b><span>Meters compulsory for Western Province three-wheelers</span></div>
-      <div><b id="fRate">Rs. 110</b><span id="fRateSub">Official first km, then Rs. 90 per km</span></div>
-      <div><b id="fRides">0</b><span>Rides metered on FairRide, last 30 days</span></div>
-      <div><b>0</b><span>Pieces of personal data taken from passengers</span></div>
-    </section>
-
-    <!-- how it works -->
-    <section class="sec" id="how">
-      <div class="sec-head">
-        <h2>Three steps. <em>Same price</em> on both phones.</h2>
-        <p>Nothing to download. The driver shows a one-time QR, you scan it with any camera, and the meter starts on both screens.</p>
-      </div>
-      <div class="cols">
-        <div><span class="num">01</span><h3>Check the fare first</h3><p>Pick where you’re going and see the official-rate estimate before you stop a tuk-tuk.</p></div>
-        <div><span class="num">02</span><h3>Scan the driver’s QR</h3><p>You see the driver’s name, number plate and verified badge before you get in.</p></div>
-        <div><span class="num">03</span><h3>Ride on one meter</h3><p>GPS measures the real distance. Pay what the meter says and keep the receipt.</p></div>
+    <section class="band dark" id="how">
+      <div class="wrap">
+        <div class="section-head"><span class="eyebrow" style="color:#b7ad9b">How it works</span><h2>Three steps. Same price on both phones.</h2></div>
+        <div class="steps-grid">
+          <div class="step"><h3>Pick where you're going</h3><p class="muted">See the estimated fare from the official rate before you even stop a tuk-tuk.</p></div>
+          <div class="step"><h3>Scan the driver's QR</h3><p class="muted">The driver shows a one-time code. You see their name, plate and verified badge.</p></div>
+          <div class="step"><h3>Ride on one meter</h3><p class="muted">GPS measures the distance. Both of you watch the same fare, then get a receipt.</p></div>
+        </div>
       </div>
     </section>
 
-    <!-- who -->
-    <section class="sec" id="who">
-      <div class="sec-head">
-        <h2>Built for <em>everyone</em> on the ride.</h2>
-        <p>Passengers get a fair price, drivers get trust, and the fare authority finally sees how the official rate works on the street.</p>
-      </div>
-      <div class="cols who">
-        <a href="/passenger.html"><span class="num">PASSENGERS</span><h3>Know the price before you go</h3>
-          <ul><li>Fare estimate for any destination</li><li>Live meter you can check</li><li>Share your trip, SOS in one tap</li></ul>
-          <span class="go">Get a fair fare <span data-ic="arrow"></span></span></a>
-        <a href="/driver.html"><span class="num">DRIVERS</span><h3>A badge passengers trust</h3>
-          <ul><li>No arguments about the price</li><li>Today’s earnings and ride history</li><li>Works on the phone you have</li></ul>
-          <span class="go">Sign in or register <span data-ic="arrow"></span></span></a>
-        <a href="/stats.html"><span class="num">FARE AUTHORITY</span><h3>One rate, everywhere at once</h3>
-          <ul><li>Approve and suspend drivers</li><li>Read passenger complaints</li><li>Publish anonymous open data</li></ul>
-          <span class="go">See the open data <span data-ic="arrow"></span></span></a>
+    <section class="band" id="who">
+      <div class="wrap">
+        <div class="section-head"><span class="eyebrow">Who it's for</span><h2>Built for passengers, drivers and the fare authority.</h2></div>
+        <div class="who">
+          <article class="card">
+            <div class="ic" data-ic="user"></div>
+            <h2>Passengers</h2>
+            <ul><li>Fare estimate before the ride</li><li>Live meter you can trust</li><li>Share your trip, SOS in one tap</li><li>Sinhala, Tamil and English</li></ul>
+            <a class="btn saffron block" href="/passenger.html">Get a fair fare</a>
+          </article>
+          <article class="card">
+            <div class="ic" data-ic="tuk"></div>
+            <h2>Drivers</h2>
+            <ul><li>A verified badge passengers trust</li><li>No arguments about the price</li><li>Today's earnings and ride history</li><li>Works on the phone you already have</li></ul>
+            <a class="btn block" href="/driver.html">Driver sign in or register</a>
+          </article>
+          <article class="card">
+            <div class="ic" data-ic="shield"></div>
+            <h2>Fare authority</h2>
+            <ul><li>Set one official rate, everywhere at once</li><li>Approve and suspend drivers</li><li>Read passenger complaints</li><li>Publish anonymised open data</li></ul>
+            <a class="btn ghost block" href="/stats.html">See the open data</a>
+          </article>
+        </div>
       </div>
     </section>
 
-    <!-- closing -->
-    <section class="close">
-      <h2>Pay what the meter says. <em>Nothing more.</em></h2>
-      <div class="right">
-        <p>Open FairRide on your phone at the roadside. It works in any browser.</p>
-        <div class="ctas"><a class="btn saffron lg" href="/passenger.html">Get a fair fare</a><a class="btn ghost lg" href="/driver.html">For drivers</a></div>
+    <section class="wrap" style="padding-bottom:clamp(48px,8vw,96px)">
+      <div class="section-head"><span class="eyebrow">Why it matters</span><h2>The meter rule already exists. This makes it work.</h2></div>
+      <div class="facts">
+        <div class="fact"><b>2022</b><span>Meters compulsory for Western Province three-wheelers since 15 January 2022</span></div>
+        <div class="fact"><b id="fRate">Rs. 110</b><span id="fRateSub">Official first-km fare, then Rs. 90 for each extra km</span></div>
+        <div class="fact"><b id="fRides">0</b><span>Rides metered on FairRide in the last 30 days</span></div>
+        <div class="fact"><b>0</b><span>Pieces of personal data collected from passengers</span></div>
+      </div>
+      <div class="cta" style="margin-top:28px">
+        <div><h2>Ready for a fair ride?</h2><p style="margin:8px 0 0;font-weight:600;opacity:.75">Open it on your phone. Nothing to install.</p></div>
+        <a class="btn lg" href="/passenger.html">Get a fair fare <span data-ic="arrow"></span></a>
       </div>
     </section>
   </main>
 
-  <footer class="site-foot"><div class="wrap foot"><span id="footInner"></span></div></footer>
+  <footer class="site-foot"><div class="wrap foot">
+    <span id="footInner"></span>
+  </div></footer>
 
   <script type="module">
     import { $, $$, api, icon, rs, brandHtml, footerInner } from '/assets/common.js';
     $('#footInner').outerHTML = footerInner();
     $('#brand').innerHTML = brandHtml();
-    $$('[data-ic]').forEach((el) => { el.outerHTML = icon[el.dataset.ic]; });
+    $$('[data-ic]').forEach((el) => { el.innerHTML = icon[el.dataset.ic]; el.style.display = el.style.display || 'inline-grid'; });
     $$('[data-ic2]').forEach((el) => el.insertAdjacentHTML('afterbegin', icon[el.dataset.ic2]));
 
-    // Real rate from the fare authority feeds the caption, receipt and facts.
-    let rate = { first: 110, per: 90 };
-    function paint() {
-      const extra = 3.3, total = Math.round(rate.first + extra * rate.per);
-      $('#rateCap').textContent = `${rs(rate.first)} first km, then ${rs(rate.per)}/km`;
-      $('#rcFirst').textContent = rs(rate.first);
-      $('#rcExtra').textContent = rs(Math.round(extra * rate.per));
-      $('#rcTotal').textContent = rs(total);
-      $('#fRate').textContent = rs(rate.first);
-      $('#fRateSub').textContent = `Official first km, then ${rs(rate.per)} per km`;
-    }
+    // Live data for the facts and the sticker
     api('/api/driver/rates').then((rates) => {
       const r = rates.find((x) => x.province === 'Western') || rates[0];
-      if (r) { rate = { first: r.firstKmRs, per: r.perKmRs }; paint(); }
+      if (!r) return;
+      $('#stFirst').textContent = rs(r.firstKmRs);
+      $('#stPer').textContent = `then ${rs(r.perKmRs)}/km`;
+      $('#fRate').textContent = rs(r.firstKmRs);
+      $('#fRateSub').textContent = `Official ${r.province} first-km fare, then ${rs(r.perKmRs)} for each extra km`;
     }).catch(() => {});
     api('/api/trip/public/stats').then((s) => { $('#fRides').textContent = s.trips.toLocaleString('en-LK'); }).catch(() => {});
 
-    // The demo meter counts a real 4.3 km ride, the one piece of motion that explains the product.
+    // Demo meter: a 4.3 km ride that loops
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     let t = 0;
     const tick = () => {
-      t = (t + 1) % 100;
-      const km = Math.min(4.3, t * 0.05);
-      const fare = Math.round(rate.first + Math.max(0, km - 1) * rate.per);
-      const full = Math.round(rate.first + 3.3 * rate.per);
+      t = (t + 1) % 90;
+      const km = Math.min(4.3, t * 0.055);
+      const fare = Math.round(110 + Math.max(0, km - 1) * 90);
       $('#demoFare').textContent = fare;
       $('#demoKm').textContent = km.toFixed(2);
       $('#demoTime').textContent = `${Math.floor((t * 9) / 60)}:${String((t * 9) % 60).padStart(2, '0')}`;
-      $('#demoBar').style.width = `${Math.min(100, (fare / full) * 100)}%`;
+      $('#demoBar').style.width = `${(fare / 407) * 100}%`;
     };
-    if (!reduce) setInterval(tick, 150); else { t = 86; tick(); }
+    if (!reduce) setInterval(tick, 160); else { t = 79; tick(); }
   </script>
 </body>
 </html>
