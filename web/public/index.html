@@ -91,6 +91,26 @@
     .site-foot .foot { border-top: 0; margin-top: 0; }
     .site-foot { border-top: 1px solid var(--line); }
     @media (max-width: 520px) { .nav-links .btn.ghost { display: none; } }
+    /* ---- small animations ---- */
+    .sticker.s1 { animation: bob1 5s ease-in-out infinite; }
+    .sticker.s2 { animation: bob2 5.5s ease-in-out .8s infinite; }
+    @keyframes bob1 { 50% { transform: rotate(4deg) translateY(-6px); } }
+    @keyframes bob2 { 50% { transform: rotate(-3deg) translateY(-5px); } }
+    .hero h1 em { background: linear-gradient(transparent 62%, rgba(255,176,0,.45) 62%) no-repeat 0 0 / 0% 100%; animation: mark .9s var(--ease) .6s forwards; }
+    @keyframes mark { to { background-size: 100% 100%; } }
+    .sr { opacity: 0; transform: translateY(22px); transition: opacity .6s var(--ease), transform .6s var(--ease); transition-delay: calc(var(--i, 0) * 90ms); }
+    .sr.in { opacity: 1; transform: none; }
+    .step, .who .card, .fact, .role-btn { transition: transform .25s var(--ease), box-shadow .25s var(--ease), border-color .25s; }
+    .sr.in.step:hover, .sr.in.card:hover, .sr.in.fact:hover { transform: translateY(-4px); box-shadow: 0 18px 40px -22px rgba(21,19,15,.45); }
+    .step:hover { border-color: var(--saffron); }
+    .role-btn:hover { transform: translateY(-3px); }
+    .role-btn svg { transition: transform .25s var(--ease); }
+    .role-btn:hover svg { transform: translateX(4px); }
+    @media (prefers-reduced-motion: reduce) {
+      .phone, .sticker.s1, .sticker.s2 { animation: none !important; }
+      .hero h1 em { animation: none; background-size: 100% 100%; }
+      .sr { opacity: 1; transform: none; transition: none; }
+    }
   </style>
 </head>
 <body>
@@ -234,6 +254,34 @@
       $('#demoBar').style.width = `${(fare / 407) * 100}%`;
     };
     if (!reduce) setInterval(tick, 160); else { t = 79; tick(); }
+
+    // Reveal sections as they scroll into view, staggered within each group.
+    const groups = ['.section-head', '.steps-grid > .step', '.who > .card', '.facts > .fact', '.cta'];
+    groups.forEach((sel) => $$(sel).forEach((el, i) => { el.classList.add('sr'); el.style.setProperty('--i', i); }));
+    if (!reduce && 'IntersectionObserver' in window) {
+      const io = new IntersectionObserver((entries) => entries.forEach((e) => {
+        if (!e.isIntersecting) return;
+        e.target.classList.add('in'); io.unobserve(e.target);
+        if (e.target.classList.contains('fact')) countUp(e.target.querySelector('b'));
+      }), { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
+      $$('.sr').forEach((el) => io.observe(el));
+    } else $$('.sr').forEach((el) => el.classList.add('in'));
+
+    // Count numbers up from zero once when the fact cards appear.
+    function countUp(el) {
+      if (!el) return;
+      const m = el.textContent.match(/^(\D*)([\d,]+)(.*)$/);
+      if (!m) return;
+      const target = Number(m[2].replace(/,/g, ''));
+      if (!target || target === 2022) return;
+      const start = performance.now(), dur = 900;
+      const step = (now) => {
+        const p = Math.min(1, (now - start) / dur), v = Math.round(target * (1 - Math.pow(1 - p, 3)));
+        el.textContent = m[1] + v.toLocaleString('en-LK') + m[3];
+        if (p < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }
   </script>
 </body>
 </html>
