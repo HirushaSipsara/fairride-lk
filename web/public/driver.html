@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FairRide LK: driver</title>
+  <link rel="stylesheet" href="app.css" />
+</head>
+<body>
+  <header><a href="/">FairRide LK</a><small>Driver</small></header>
+  <main>
+    <p class="error" id="err" hidden></p>
+
+    <div class="card" id="signup" hidden>
+      <h1>Join FairRide</h1>
+      <p class="muted">The fare authority checks your details before you can take rides.</p>
+      <label>Full name</label><input id="name" />
+      <label>Phone</label><input id="phone" type="tel" placeholder="07X XXX XXXX" />
+      <label>Vehicle plate</label><input id="plate" placeholder="WP ABC-1234" />
+      <label>Province</label>
+      <select id="province"><option>Western</option><option>Central</option><option>Southern</option><option>Northern</option><option>Eastern</option><option>North Western</option><option>North Central</option><option>Uva</option><option>Sabaragamuwa</option></select>
+      <p><button id="register" style="width:100%">Sign up</button></p>
+    </div>
+
+    <div id="home" hidden>
+      <div class="card" id="me"></div>
+      <div class="card" id="pending" hidden><p>Waiting for approval by the fare authority. This page updates by itself.</p></div>
+      <div class="card" id="ride" hidden>
+        <button id="newRide" style="width:100%">New ride</button>
+        <div id="qrBox" hidden>
+          <p class="muted" style="text-align:center">Passenger scans this with their phone camera</p>
+          <img class="qr" id="qr" alt="Ride QR code" />
+          <div class="code" id="code"></div>
+          <p class="muted" style="text-align:center" id="countdown"></p>
+        </div>
+      </div>
+      <div class="card" id="trip" hidden>
+        <div class="muted" id="tripStatus"></div>
+        <div class="big" id="fare"></div>
+        <div class="stats"><div><div class="muted">Distance</div><b id="dist"></b></div><div><div class="muted">Estimate</div><b id="est"></b></div></div>
+        <p class="muted" id="dest"></p>
+      </div>
+      <p class="muted">Signed in on this phone. <a href="#" id="logout">Sign out</a></p>
+    </div>
+  </main>
+  <script type="module">
+    import { api, $, rs, km, store, driverCard } from './common.js';
+    let me = store.get('driver');
+    let countdownTimer = null;
+    const showErr = (m) => { $('#err').hidden = !m; $('#err').textContent = m || ''; };
+
+    $('#register').onclick = async () => {
+      try {
+        const d = await api('/api/driver/drivers', { method: 'POST', body: { name: $('#name').value, phone: $('#phone').value, plate: $('#plate').value, province: $('#province').value } });
+        store.set('driver', { id: d.id, secret: d.secret });
+        me = store.get('driver');
+        showErr('');
+        boot();
+      } catch (e) { showErr(e.message); }
+    };
+    $('#logout').onclick = (e) => { e.preventDefault(); if (confirm('Sign out on this phone?')) { store.del('driver'); location.reload(); } };
+
+    $('#newRide').onclick = async () => {
+      try {
+        const r = await api('/api/driver/ride-codes', { method: 'POST', headers: { 'x-driver-secret': me.secret } });
+        $('#qrBox').hidden = false;
+        $('#qr').src = r.qr;
+        $('#code').textContent = r.code;
+        clearInterval(countdownTimer);
+        countdownTimer = setInterval(() => {
+          const s = Math.round((new Date(r.expiresAt) - Date.now()) / 1000);
+          $('#countdown').textContent = s > 0 ? `Expires in ${s}s` : 'Expired. Tap New ride again.';
+          if (s <= 0) { clearInterval(countdownTimer); $('#qr').style.opacity = .2; } else $('#qr').style.opacity = 1;
+        }, 500);
+      } catch (e) { showErr(e.message); }
+    };
+
+    async function poll() {
+      try {
+        const d = await api('/api/driver/me', { headers: { 'x-driver-secret': me.secret } });
+        $('#me').innerHTML = driverCard(d);
+        $('#pending').hidden = d.status !== 'pending';
+        $('#ride').hidden = d.status !== 'approved';
+        if (d.status !== 'approved') return;
+        const t = await api(`/api/trip/drivers/${d.id}/current`);
+        $('#trip').hidden = !t;
+        if (!t) return;
+        if (t.status !== 'ended' && t.status !== 'cancelled') { $('#qrBox').hidden = true; clearInterval(countdownTimer); }
+        $('#tripStatus').textContent = { ready: 'Passenger connected. Waiting for them to start.', active: 'Meter running', ended: 'Ride ended. Collect this fare:', cancelled: 'Ride cancelled' }[t.status];
+        $('#fare').textContent = rs(t.fareRs ?? 0);
+        $('#dist').textContent = km(t.distanceKm);
+        $('#est').textContent = t.estimate ? rs(t.estimate.fareRs) : '-';
+        $('#dest').textContent = t.destination ? `To ${t.destination.name}` : 'No destination set';
+      } catch (e) {
+        if (/unknown driver/.test(e.message)) { store.del('driver'); location.reload(); }
+      }
+    }
+
+    function boot() {
+      $('#signup').hidden = !!me;
+      $('#home').hidden = !me;
+      if (me) { poll(); setInterval(poll, 3000); }
+    }
+    boot();
+  </script>
+</body>
+</html>

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FairRide LK: receipt</title>
+  <link rel="stylesheet" href="app.css" />
+</head>
+<body>
+  <header><a href="/">FairRide LK</a><small>Receipt</small></header>
+  <main>
+    <div class="card" id="receipt">Loading...</div>
+    <div class="card" id="rateBox" hidden>
+      <h2>How was the ride?</h2>
+      <div class="stars row" id="stars"></div>
+      <label for="comment">Anything to report? (optional)</label>
+      <textarea id="comment" rows="3"></textarea>
+      <p><button id="send">Send</button> <span class="muted" id="thanks"></span></p>
+    </div>
+    <p><a class="btn secondary" href="/">New ride</a> <button class="secondary" onclick="print()">Print / save PDF</button></p>
+  </main>
+  <script type="module">
+    import { api, $, rs, km, store, rateLine, escapeHtml } from './common.js';
+    const id = new URLSearchParams(location.search).get('id');
+    const key = store.get(`key:${id}`);
+    const t = await api(`/api/trip/trips/${id}`);
+    const fmt = (d) => d ? new Date(d).toLocaleString('en-LK') : '-';
+    $('#receipt').innerHTML = `
+      <h1>${t.status === 'cancelled' ? 'Ride cancelled' : 'Fare to pay'}</h1>
+      <div class="big">${rs(t.fareRs ?? 0)}</div>
+      <table>
+        <tr><th>Driver</th><td>${escapeHtml(t.driver.name)} · ${escapeHtml(t.driver.plate)}</td></tr>
+        <tr><th>Distance</th><td>${km(t.distanceKm)}</td></tr>
+        <tr><th>Estimate</th><td>${t.estimate ? `${rs(t.estimate.fareRs)} for ${t.estimate.km} km` : '-'}</td></tr>
+        <tr><th>To</th><td>${escapeHtml(t.destination?.name || '-')}</td></tr>
+        <tr><th>Started</th><td>${fmt(t.startedAt)}</td></tr>
+        <tr><th>Ended</th><td>${fmt(t.endedAt)}</td></tr>
+        <tr><th>Rate</th><td>${rateLine(t.rate)}</td></tr>
+        <tr><th>Receipt no.</th><td class="muted">${t.id}</td></tr>
+      </table>`;
+    if (key && t.status === 'ended') {
+      $('#rateBox').hidden = false;
+      let stars = 5;
+      const draw = () => { $('#stars').innerHTML = ''; for (let i = 1; i <= 5; i++) { const b = document.createElement('button'); b.textContent = '★'; b.className = i <= stars ? 'on' : ''; b.onclick = () => { stars = i; draw(); }; $('#stars').append(b); } };
+      draw();
+      $('#send').onclick = async () => {
+        await api(`/api/trip/trips/${id}/rating`, { method: 'POST', body: { stars, comment: $('#comment').value }, headers: { 'x-trip-key': key } });
+        $('#thanks').textContent = 'Thank you!';
+      };
+    }
+  </script>
+</body>
+</html>

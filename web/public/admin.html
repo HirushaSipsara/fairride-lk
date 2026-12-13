@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FairRide LK: fare authority</title>
+  <link rel="stylesheet" href="app.css" />
+  <style>main { max-width: 900px; }</style>
+</head>
+<body>
+  <header><a href="/">FairRide LK</a><small>Fare authority console</small></header>
+  <main>
+    <p class="error" id="err" hidden></p>
+    <div class="card" id="login">
+      <label>Admin token</label>
+      <div class="row"><input id="token" type="password" /><button id="signin" style="flex:0">Sign in</button></div>
+    </div>
+    <div id="panel" hidden>
+      <div class="card">
+        <h2>Official fare rates</h2>
+        <table id="rates"></table>
+        <div class="row" style="margin-top:10px">
+          <input id="rProvince" placeholder="Province" value="Western" />
+          <input id="rFirst" type="number" placeholder="First km (Rs)" />
+          <input id="rPer" type="number" placeholder="Each extra km (Rs)" />
+          <button id="saveRate" style="flex:0">Save</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Drivers</h2>
+        <table id="drivers"></table>
+      </div>
+    </div>
+  </main>
+  <script type="module">
+    import { api, $, rs, store, escapeHtml } from './common.js';
+    let token = sessionStorage.getItem('adminToken');
+    const h = () => ({ 'x-admin-token': token });
+    const showErr = (m) => { $('#err').hidden = !m; $('#err').textContent = m || ''; };
+
+    async function load() {
+      try {
+        const [rates, drivers] = await Promise.all([api('/api/driver/rates'), api('/api/driver/admin/drivers', { headers: h() })]);
+        $('#login').hidden = true; $('#panel').hidden = false; showErr('');
+        $('#rates').innerHTML = '<tr><th>Province</th><th>First km</th><th>Each extra km</th><th>Effective from</th></tr>' +
+          rates.map((r) => `<tr><td>${escapeHtml(r.province)}</td><td>${rs(r.firstKmRs)}</td><td>${rs(r.perKmRs)}</td><td>${String(r.effectiveFrom).slice(0, 10)}</td></tr>`).join('');
+        $('#drivers').innerHTML = '<tr><th>Name</th><th>Plate</th><th>Phone</th><th>Province</th><th>Status</th><th></th></tr>' +
+          drivers.map((d) => `<tr><td>${escapeHtml(d.name)}</td><td>${escapeHtml(d.plate)}</td><td>${escapeHtml(d.phone)}</td><td>${escapeHtml(d.province)}</td><td>${d.status}</td>
+            <td>${d.status !== 'approved' ? `<button data-id="${d.id}" data-s="approved">Approve</button>` : ''}
+                ${d.status !== 'suspended' ? `<button class="danger" data-id="${d.id}" data-s="suspended">Suspend</button>` : ''}</td></tr>`).join('');
+        document.querySelectorAll('#drivers button').forEach((b) => b.onclick = async () => {
+          await api(`/api/driver/admin/drivers/${b.dataset.id}/status`, { method: 'POST', body: { status: b.dataset.s }, headers: h() });
+          load();
+        });
+      } catch (e) { showErr(e.message); $('#login').hidden = false; }
+    }
+    $('#signin').onclick = () => { token = $('#token').value; sessionStorage.setItem('adminToken', token); load(); };
+    $('#saveRate').onclick = async () => {
+      try {
+        await api(`/api/driver/admin/rates/${encodeURIComponent($('#rProvince').value)}`, { method: 'PUT', body: { firstKmRs: $('#rFirst').value, perKmRs: $('#rPer').value }, headers: h() });
+        load();
+      } catch (e) { showErr(e.message); }
+    };
+    if (token) load();
+  </script>
+</body>
+</html>

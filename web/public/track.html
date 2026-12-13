@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FairRide LK: live trip</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="app.css" />
+</head>
+<body>
+  <header><a href="/">FairRide LK</a><small id="status">Live trip</small></header>
+  <main>
+    <div class="card" id="driver"></div>
+    <div id="map"></div>
+    <div class="card"><div class="muted" id="dest"></div><div class="stats"><div><div class="muted">Distance</div><b id="dist"></b></div><div><div class="muted">Fare so far</div><b id="fare"></b></div></div><p class="muted" id="seen"></p></div>
+  </main>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script type="module">
+    import { api, $, rs, km, driverCard } from './common.js';
+    const s = new URLSearchParams(location.search).get('s');
+    const map = L.map('map').setView([6.9271, 79.8612], 13);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
+    let marker = null;
+    async function tick() {
+      const t = await api(`/api/trip/share/${s}`);
+      $('#status').textContent = { ready: 'Not started', active: 'On the way', ended: 'Arrived', cancelled: 'Cancelled' }[t.status];
+      $('#driver').innerHTML = driverCard(t.driver);
+      $('#dest').textContent = t.destination ? `Going to ${t.destination.name}` : '';
+      $('#dist').textContent = km(t.distanceKm);
+      $('#fare').textContent = rs(t.fareRs);
+      if (t.last) {
+        marker = marker || L.marker([t.last.lat, t.last.lng]).addTo(map);
+        marker.setLatLng([t.last.lat, t.last.lng]);
+        map.panTo([t.last.lat, t.last.lng]);
+        $('#seen').textContent = `Last seen ${new Date(t.last.ts).toLocaleTimeString('en-LK')}`;
+      }
+    }
+    tick(); setInterval(tick, 5000);
+  </script>
+</body>
+</html>

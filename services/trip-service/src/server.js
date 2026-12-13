@@ -1,0 +1,278 @@
+// trip-service: fare estimate, scan-to-connect, GPS meter, receipt, rating, live share.
+import Fastify from 'fastify';
+import pg from 'pg';
+import crypto from 'node:crypto';
+import client from 'prom-client';
+import { fareRs, evaluatePoint } from './fare.js';
+
+const PORT = Number(process.env.PORT || 3002);
+const DATABASE_URL = process.env.DATABASE_URL || 'postgres://fairride:fairride@localhost:5432/trip_db';
+const DRIVER_API_URL = (process.env.DRIVER_API_URL || 'http://localhost:3001').replace(/\/$/, '');
+const INTERNAL_TOKEN = process.env.INTERNAL_TOKEN || 'change-me-internal';
+
+const pool = new pg.Pool({ connectionString: DATABASE_URL });
+
+// ---- metrics ----
+client.collectDefaultMetrics({ prefix: 'trip_service_' });
+const httpRequests = new client.Counter({
+  name: 'trip_service_http_requests_total',
+  help: 'HTTP requests',
+  labelNames: ['method', 'route', 'status'],
+});
+const tripsCounter = new client.Counter({ name: 'trip_service_trips_total', help: 'Trips by lifecycle event', labelNames: ['event'] });
+const pointsCounter = new client.Counter({ name: 'trip_service_gps_points_total', help: 'GPS points', labelNames: ['result'] });
+const fareHistogram = new client.Histogram({
+  name: 'trip_service_trip_fare_rs',
+  help: 'Final fare of ended trips in rupees',
+  buckets: [110, 200, 300, 500, 800, 1200, 2000, 4000],
+});
+const activeTrips = new client.Gauge({
+  name: 'trip_service_active_trips',
+  help: 'Trips currently running',
+  async collect() {
+    const { rows } = await pool.query("SELECT count(*)::int AS n FROM trips WHERE status = 'active'");
+    this.set(rows[0].n);
+  },
+});
+
+async function migrate() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS trips (
+      id             UUID PRIMARY KEY,
+      passenger_key  TEXT NOT NULL,
+      share_token    TEXT NOT NULL UNIQUE,
+      driver_id      UUID NOT NULL,
+      driver         JSONB NOT NULL,          -- snapshot of the driver card at scan time
+      rate           JSONB NOT NULL,          -- snapshot of the official rate used
+      status         TEXT NOT NULL DEFAULT 'ready' CHECK (status IN ('ready','active','ended','cancelled')),
+      dest_name      TEXT,
+      dest_lat       DOUBLE PRECISION,
+      dest_lng       DOUBLE PRECISION,
+      est_km         DOUBLE PRECISION,
+      est_fare_rs    INTEGER,
+      distance_m     DOUBLE PRECISION NOT NULL DEFAULT 0,
+      fare_rs        INTEGER,
+      last_lat       DOUBLE PRECISION,
+      last_lng       DOUBLE PRECISION,
+      last_ts        BIGINT,
+      created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+      started_at     TIMESTAMPTZ,
+      ended_at       TIMESTAMPTZ
+    );
+    CREATE INDEX IF NOT EXISTS trips_driver_idx ON trips (driver_id, created_at DESC);
+    CREATE TABLE IF NOT EXISTS trip_points (
+      trip_id   UUID NOT NULL REFERENCES trips(id),
+      ts        BIGINT NOT NULL,
+      lat       DOUBLE PRECISION NOT NULL,
+      lng       DOUBLE PRECISION NOT NULL,
+      acc       DOUBLE PRECISION
+    );
+    CREATE INDEX IF NOT EXISTS trip_points_trip_idx ON trip_points (trip_id, ts);
+    CREATE TABLE IF NOT EXISTS ratings (
+      trip_id    UUID PRIMARY KEY REFERENCES trips(id),
+      stars      INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 5),
+      comment    TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+  `);
+}
+
+async function driverApi(path, method = 'GET') {
+  const res = await fetch(`${DRIVER_API_URL}${path}`, {
+    method,
+    headers: { 'x-internal-token': INTERNAL_TOKEN },
+  });
+  const body = await res.json().catch(() => ({}));
+  return { status: res.status, body };
+}
+
+/** What anyone with the trip id or share link may see. No passenger data exists to leak. */
+function publicTrip(t) {
+  const fare = t.status === 'ended' ? t.fare_rs : fareRs(t.distance_m, t.rate);
+  return {
+    id: t.id,
+    status: t.status,
+    driver: t.driver,
+    rate: t.rate,
+    destination: t.dest_name ? { name: t.dest_name, lat: t.dest_lat, lng: t.dest_lng } : null,
+    estimate: t.est_km != null ? { km: t.est_km, fareRs: t.est_fare_rs } : null,
+    distanceKm: Math.round(t.distance_m) / 1000,
+    fareRs: fare,
+    last: t.last_lat != null ? { lat: t.last_lat, lng: t.last_lng, ts: Number(t.last_ts) } : null,
+    createdAt: t.created_at,
+    startedAt: t.started_at,
+    endedAt: t.ended_at,
+  };
+}
+
+const app = Fastify({ logger: true });
+app.addHook('onResponse', async (req, reply) => {
+  httpRequests.inc({ method: req.method, route: req.routeOptions?.url || 'unknown', status: reply.statusCode });
+});
+
+async function loadTrip(req, reply, { needKey = false } = {}) {
+  const { rows } = await pool.query('SELECT * FROM trips WHERE id::text = $1', [req.params.id]);
+  const t = rows[0];
+  if (!t) {
+    reply.code(404).send({ error: 'trip not found' });
+    return null;
+  }
+  if (needKey && req.headers['x-trip-key'] !== t.passenger_key) {
+    reply.code(403).send({ error: 'not your trip' });
+    return null;
+  }
+  return t;
+}
+
+app.get('/healthz', async () => {
+  await pool.query('SELECT 1');
+  return { ok: true };
+});
+app.get('/metrics', async (req, reply) => {
+  reply.header('Content-Type', client.register.contentType);
+  return client.register.metrics();
+});
+
+// Estimated fare for a planned route distance (the browser gets the road distance from OSRM).
+app.get('/estimate', async (req, reply) => {
+  const km = Number(req.query.km);
+  if (!(km >= 0)) return reply.code(400).send({ error: 'km required' });
+  const { status, body: rate } = await driverApi(`/internal/rates/${encodeURIComponent(req.query.province || 'Western')}`);
+  if (status !== 200) return reply.code(502).send({ error: 'rates unavailable' });
+  return { km, fareRs: fareRs(km * 1000, rate), rate };
+});
+
+// Passenger scanned the driver's one-time QR: connect both phones to one trip.
+app.post('/trips', async (req, reply) => {
+  const { code, destination, estimateKm } = req.body || {};
+  if (!code) return reply.code(400).send({ error: 'code required' });
+  const { status, body } = await driverApi(`/internal/ride-codes/${encodeURIComponent(code)}/redeem`, 'POST');
+  if (status !== 200) return reply.code(status === 410 ? 410 : 400).send({ error: body.error || 'invalid code' });
+
+  const id = crypto.randomUUID();
+  const passengerKey = crypto.randomBytes(24).toString('base64url');
+  const shareToken = crypto.randomBytes(12).toString('base64url');
+  const estKm = estimateKm != null && Number(estimateKm) >= 0 ? Number(estimateKm) : null;
+  const { rows } = await pool.query(
+    `INSERT INTO trips (id, passenger_key, share_token, driver_id, driver, rate, dest_name, dest_lat, dest_lng, est_km, est_fare_rs)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+    [
+      id, passengerKey, shareToken, body.driver.id, body.driver, body.rate,
+      destination?.name || null, destination?.lat ?? null, destination?.lng ?? null,
+      estKm, estKm != null ? fareRs(estKm * 1000, body.rate) : null,
+    ],
+  );
+  tripsCounter.inc({ event: 'connected' });
+  return reply.code(201).send({ trip: publicTrip(rows[0]), passengerKey, shareToken });
+});
+
+app.get('/trips/:id', async (req, reply) => {
+  const t = await loadTrip(req, reply);
+  return t && publicTrip(t);
+});
+
+app.post('/trips/:id/start', async (req, reply) => {
+  const t = await loadTrip(req, reply, { needKey: true });
+  if (!t) return;
+  if (t.status !== 'ready') return reply.code(409).send({ error: `trip is ${t.status}` });
+  const { rows } = await pool.query("UPDATE trips SET status='active', started_at=now() WHERE id=$1 RETURNING *", [t.id]);
+  tripsCounter.inc({ event: 'started' });
+  return publicTrip(rows[0]);
+});
+
+// GPS points from the passenger's phone. The server decides what distance counts.
+app.post('/trips/:id/points', async (req, reply) => {
+  const t0 = await loadTrip(req, reply, { needKey: true });
+  if (!t0) return;
+  const points = Array.isArray(req.body?.points) ? req.body.points.slice(0, 200) : [];
+  const db = await pool.connect();
+  try {
+    await db.query('BEGIN');
+    const { rows } = await db.query('SELECT * FROM trips WHERE id=$1 FOR UPDATE', [t0.id]);
+    const t = rows[0];
+    if (t.status !== 'active') {
+      await db.query('ROLLBACK');
+      return reply.code(409).send({ error: `trip is ${t.status}` });
+    }
+    let last = t.last_lat != null ? { lat: t.last_lat, lng: t.last_lng, ts: Number(t.last_ts) } : null;
+    let distance = t.distance_m;
+    for (const raw of points.sort((a, b) => a.ts - b.ts)) {
+      const p = { lat: Number(raw.lat), lng: Number(raw.lng), acc: raw.acc == null ? null : Number(raw.acc), ts: Number(raw.ts) };
+      if (!Number.isFinite(p.lat) || !Number.isFinite(p.lng) || !Number.isFinite(p.ts)) continue;
+      const verdict = evaluatePoint(last, p);
+      pointsCounter.inc({ result: verdict.accept ? 'accepted' : verdict.reason });
+      if (!verdict.accept) continue;
+      distance += verdict.addM;
+      last = p;
+      await db.query('INSERT INTO trip_points (trip_id, ts, lat, lng, acc) VALUES ($1,$2,$3,$4,$5)', [t.id, p.ts, p.lat, p.lng, p.acc]);
+    }
+    const { rows: updated } = await db.query(
+      'UPDATE trips SET distance_m=$2, last_lat=$3, last_lng=$4, last_ts=$5 WHERE id=$1 RETURNING *',
+      [t.id, distance, last?.lat ?? null, last?.lng ?? null, last?.ts ?? null],
+    );
+    await db.query('COMMIT');
+    return publicTrip(updated[0]);
+  } catch (err) {
+    await db.query('ROLLBACK');
+    throw err;
+  } finally {
+    db.release();
+  }
+});
+
+app.post('/trips/:id/end', async (req, reply) => {
+  const t = await loadTrip(req, reply, { needKey: true });
+  if (!t) return;
+  if (t.status === 'ended') return publicTrip(t);
+  const status = t.status === 'ready' ? 'cancelled' : 'ended';
+  const fare = status === 'ended' ? fareRs(t.distance_m, t.rate) : 0;
+  const { rows } = await pool.query(
+    'UPDATE trips SET status=$2, fare_rs=$3, ended_at=now() WHERE id=$1 RETURNING *',
+    [t.id, status, fare],
+  );
+  tripsCounter.inc({ event: status });
+  if (status === 'ended') fareHistogram.observe(fare);
+  return publicTrip(rows[0]);
+});
+
+app.post('/trips/:id/rating', async (req, reply) => {
+  const t = await loadTrip(req, reply, { needKey: true });
+  if (!t) return;
+  const stars = Number(req.body?.stars);
+  if (!(stars >= 1 && stars <= 5)) return reply.code(400).send({ error: 'stars 1-5' });
+  await pool.query(
+    `INSERT INTO ratings (trip_id, stars, comment) VALUES ($1,$2,$3)
+     ON CONFLICT (trip_id) DO UPDATE SET stars=$2, comment=$3`,
+    [t.id, Math.round(stars), (req.body?.comment || '').slice(0, 1000) || null],
+  );
+  return { ok: true };
+});
+
+// Read-only live view for family or friends.
+app.get('/share/:token', async (req, reply) => {
+  const { rows } = await pool.query('SELECT * FROM trips WHERE share_token=$1', [req.params.token]);
+  if (!rows[0]) return reply.code(404).send({ error: 'not found' });
+  return publicTrip(rows[0]);
+});
+
+// The driver's screen polls this to see the trip a passenger just connected.
+app.get('/drivers/:driverId/current', async (req, reply) => {
+  const { rows } = await pool.query(
+    `SELECT * FROM trips WHERE driver_id::text=$1 AND (status IN ('ready','active') OR ended_at > now() - interval '10 minutes')
+     ORDER BY created_at DESC LIMIT 1`,
+    [req.params.driverId],
+  );
+  if (!rows[0]) return reply.code(204).send();
+  return publicTrip(rows[0]);
+});
+
+await migrate();
+await app.listen({ port: PORT, host: '0.0.0.0' });
+
+for (const sig of ['SIGTERM', 'SIGINT']) {
+  process.on(sig, async () => {
+    await app.close();
+    await pool.end();
+    process.exit(0);
+  });
+}

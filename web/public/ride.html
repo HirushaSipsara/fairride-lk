@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FairRide LK: your ride</title>
+  <link rel="stylesheet" href="app.css" />
+</head>
+<body>
+  <header><a href="/">FairRide LK</a><small id="status">Connecting...</small></header>
+  <main>
+    <p class="error" id="err" hidden></p>
+    <div class="card" id="driver"></div>
+    <div class="card">
+      <div class="muted" id="dest"></div>
+      <div class="big" id="fare">-</div>
+      <div class="stats">
+        <div><div class="muted">Distance</div><b id="dist">0.00 km</b></div>
+        <div><div class="muted">Estimate</div><b id="est">-</b></div>
+      </div>
+      <p class="muted" id="rate"></p>
+    </div>
+    <div class="card" id="controls">
+      <button id="start" style="width:100%">Start trip</button>
+      <button id="end" class="danger" style="width:100%" hidden>End trip</button>
+      <label><input type="checkbox" id="sim" style="width:auto" /> Demo mode: simulate driving (for testing indoors)</label>
+      <p class="muted" id="gps"></p>
+    </div>
+    <div class="card row">
+      <button class="secondary" id="share">Share trip</button>
+      <a class="btn danger" id="sos" href="tel:119">SOS 119</a>
+    </div>
+  </main>
+  <script type="module">
+    import { api, $, rs, km, store, driverCard, rateLine } from './common.js';
+
+    const code = new URLSearchParams(location.search).get('c');
+    let session = code && store.get(`trip:${code}`);
+    let trip = null, buffer = [], watchId = null, simTimer = null, last = null;
+
+    const showErr = (m) => { $('#err').hidden = false; $('#err').textContent = m; };
+
+    async function connect() {
+      if (!code) return showErr('No ride code. Scan the QR on the driver\'s phone.');
+      if (!session) {
+        const plan = store.get('plan') || {};
+        try {
+          const r = await api('/api/trip/trips', { method: 'POST', body: { code, destination: plan.destination, estimateKm: plan.estimateKm } });
+          session = { id: r.trip.id, key: r.passengerKey, share: r.shareToken };
+          store.set(`trip:${code}`, session);
+          store.set(`key:${session.id}`, session.key);
+          store.del('plan');
+          trip = r.trip;
+        } catch (e) {
+          return showErr(`${e.message}. Ask the driver to tap New ride for a fresh code.`);
+        }
+      } else {
+        trip = await api(`/api/trip/trips/${session.id}`);
+      }
+      render();
+      if (trip.status === 'active') startSending();
+      if (trip.status === 'ended' || trip.status === 'cancelled') location.replace(`receipt.html?id=${trip.id}`);
+      setInterval(refresh, 3000);
+    }
+
+    function render() {
+      $('#status').textContent = { ready: 'Ready to start', active: 'Meter running', ended: 'Ended', cancelled: 'Cancelled' }[trip.status];
+      $('#driver').innerHTML = driverCard(trip.driver) + '<p class="muted">Check the face and plate match before you start.</p>';
+      $('#fare').textContent = rs(trip.fareRs);
+      $('#dist').textContent = km(trip.distanceKm);
+      $('#est').textContent = trip.estimate ? `${rs(trip.estimate.fareRs)} (${trip.estimate.km} km)` : 'No destination';
+      $('#dest').textContent = trip.destination ? `To ${trip.destination.name}` : 'Meter only';
+      $('#rate').textContent = `${rateLine(trip.rate)}, effective ${String(trip.rate.effectiveFrom).slice(0, 10)}`;
+      $('#start').hidden = trip.status !== 'ready';
+      $('#end').hidden = trip.status !== 'active';
+    }
+
+    async function refresh() {
+      if (!session) return;
+      if (buffer.length && trip.status === 'active') return flush();
+      trip = await api(`/api/trip/trips/${session.id}`).catch(() => trip);
+      render();
+    }
+
+    async function flush() {
+      const points = buffer.splice(0);
+      try {
+        trip = await api(`/api/trip/trips/${session.id}/points`, { method: 'POST', body: { points }, headers: { 'x-trip-key': session.key } });
+        render();
+      } catch (e) { buffer.unshift(...points); }
+    }
+
+    function addPoint(lat, lng, acc) {
+      last = { lat, lng };
+      buffer.push({ lat, lng, acc, ts: Date.now() });
+      $('#gps').textContent = `GPS: ${lat.toFixed(5)}, ${lng.toFixed(5)} (±${Math.round(acc)} m)`;
+    }
+
+    function startSending() {
+      stopSending();
+      if ($('#sim').checked) {
+        // Pretend to drive ~43 km/h towards the destination (or north if none).
+        let p = last || { lat: 6.9271, lng: 79.8612 };
+        const target = trip.destination || { lat: p.lat + 1, lng: p.lng };
+        const total = Math.hypot(target.lat - p.lat, target.lng - p.lng) || 1;
+        const step = 12 / 111000; // ~12 m per second, about 43 km/h
+        simTimer = setInterval(() => {
+          p = { lat: p.lat + ((target.lat - p.lat) / total) * step, lng: p.lng + ((target.lng - p.lng) / total) * step };
+          addPoint(p.lat, p.lng, 5);
+        }, 1000);
+      } else if (navigator.geolocation) {
+        watchId = navigator.geolocation.watchPosition(
+          (pos) => addPoint(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy),
+          (err) => showErr(`GPS: ${err.message}. On phones GPS needs HTTPS, or use Demo mode.`),
+          { enableHighAccuracy: true, maximumAge: 0 },
+        );
+      }
+    }
+    function stopSending() {
+      if (watchId != null) navigator.geolocation.clearWatch(watchId);
+      clearInterval(simTimer);
+      watchId = null; simTimer = null;
+    }
+    $('#sim').onchange = () => trip?.status === 'active' && startSending();
+
+    $('#start').onclick = async () => {
+      trip = await api(`/api/trip/trips/${session.id}/start`, { method: 'POST', headers: { 'x-trip-key': session.key } });
+      render();
+      startSending();
+    };
+    $('#end').onclick = async () => {
+      stopSending();
+      await flush();
+      trip = await api(`/api/trip/trips/${session.id}/end`, { method: 'POST', headers: { 'x-trip-key': session.key } });
+      location.href = `receipt.html?id=${trip.id}`;
+    };
+
+    const shareUrl = () => `${location.origin}/track.html?s=${session.share}`;
+    $('#share').onclick = async () => {
+      const url = shareUrl();
+      if (navigator.share) return navigator.share({ title: 'My tuk-tuk ride', text: `I'm in tuk-tuk ${trip.driver.plate}. Follow my ride:`, url }).catch(() => {});
+      await navigator.clipboard?.writeText(url);
+      alert(`Link copied: ${url}`);
+    };
+    $('#sos').addEventListener('click', () => navigator.clipboard?.writeText(shareUrl()).catch(() => {}));
+
+    connect();
+  </script>
+</body>
+</html>

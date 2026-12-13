@@ -1,0 +1,101 @@
+# FairRide LK
+
+A fair-fare meter for Sri Lankan tuk-tuks. The passenger picks a destination and sees an
+estimated fare, scans a one-time QR on the driver's phone, and both phones show the same
+GPS-metered fare, priced by the official rate the fare authority sets. No app to install,
+no passenger account, cash payment as today.
+
+This is a bare-minimum MVP. Its main job is to be a realistic system for learning DevOps:
+containers, Kubernetes, Helm, CI/CD, GitOps, monitoring and infrastructure as code.
+
+## Run it
+
+```bash
+cp .env.example .env        # change the tokens
+docker compose up -d --build
+```
+
+Open http://localhost:8080.
+
+| Page | URL | Who |
+| --- | --- | --- |
+| Plan a ride, get an estimate | `/` | Passenger |
+| Live meter (opened by the QR) | `/ride.html?c=CODE` | Passenger |
+| Sign up, New ride QR, live fare | `/driver.html` | Driver |
+| Approve drivers, set rates | `/admin.html` (token = `ADMIN_TOKEN`) | Fare authority |
+| Receipt and rating | `/receipt.html?id=TRIP` | Passenger |
+| Live trip for family | `/track.html?s=TOKEN` | Anyone with the link |
+
+### Two-minute demo on one laptop
+
+1. Open `/driver.html` and sign up.
+2. In another window open `/admin.html`, sign in with the admin token, click **Approve**.
+3. Back on the driver page, tap **New ride**. A QR and a 10-character code appear.
+4. In a third window open `/`, search a destination (or tap the map) to see the estimate.
+5. Type the code in **No camera?** and click **Connect**.
+6. Tick **Demo mode**, tap **Start trip**, watch both screens count up, then **End trip**.
+
+### On real phones
+
+Phone browsers only give GPS to HTTPS pages. Easiest options:
+
+- `cloudflared tunnel --url http://localhost:8080` and set `PUBLIC_URL` to the https address it prints, or
+- deploy to a small VM with a domain and put Caddy in front for automatic HTTPS.
+
+Restart with `docker compose up -d` after changing `PUBLIC_URL` (QR codes point there).
+
+## Architecture
+
+```
+phones ──> web (nginx: static pages + /api gateway)
+              ├── /api/driver/ ──> driver-api   ── Postgres (driver_db)
+              └── /api/trip/   ──> trip-service ── Postgres (trip_db)
+                                        └──(internal token)──> driver-api
+```
+
+| Service | Does | Port |
+| --- | --- | --- |
+| `web` | Static pages, reverse proxy, blocks `/metrics` and `/internal` from outside | 80 (8080 on host) |
+| `driver-api` | Drivers, approval, fare rates, one-time ride codes + QR, audit log | 3001 |
+| `trip-service` | Estimate, scan-to-connect, GPS filtering, distance, fare, receipt, rating, share link | 3002 |
+| `postgres` | One server, one database per service | 5432 |
+
+Every service:
+
+- reads all config from environment variables (12-factor),
+- exposes `GET /healthz` (checks the database) and `GET /metrics` (Prometheus),
+- logs JSON to stdout,
+- keeps no state on disk, so it can scale horizontally.
+
+Fare: `first_km + max(0, km - 1) × per_km`, rounded to the rupee. Seeded with the Western
+Province RPTA rate from 24 Mar 2026 (Rs. 110 first km, Rs. 90 each extra km).
+GPS points are dropped if accuracy is worse than 30 m, if they imply more than 80 km/h,
+or if they move less than 3 m (standing-still jitter).
+
+Useful metrics: `trip_service_trips_total{event}`, `trip_service_active_trips`,
+`trip_service_gps_points_total{result}`, `trip_service_trip_fare_rs`,
+`driver_api_ride_codes_issued_total`, `*_http_requests_total`.
+
+## Tests
+
+```bash
+cd services/trip-service && npm install && npm test
+```
+
+## DevOps roadmap (the real point of this repo)
+
+Work through these in order. Each one leaves something you can demo.
+
+- [ ] **CI:** GitHub Actions workflow: install, test, build all three images, scan with Trivy, push to GHCR.
+- [ ] **Kubernetes basics (kind):** Deployments, Services, ConfigMap, Secret, Ingress for `web`, a StatefulSet (or CloudNativePG) for Postgres, readiness and liveness probes on `/healthz`.
+- [ ] **Helm:** one chart with a sub-chart per service, `values-dev.yaml` and `values-prod.yaml`.
+- [ ] **Argo CD:** GitOps from a `deploy/` folder; image tag bumps by CI.
+- [ ] **Observability:** kube-prometheus-stack, a ServiceMonitor per service, a Grafana dashboard (trips, fares, GPS rejects, latency), one alert (e.g. no trips ended in 1 h), Loki for logs.
+- [ ] **Rocky Linux + kubeadm + Ansible:** provision 3 VMs, build the cluster with an Ansible playbook, deploy the same Helm chart.
+- [ ] **Terraform:** VMs, network, DNS and a bucket for backups on a cloud provider.
+- [ ] **Jenkins:** the same pipeline as a Jenkinsfile, to compare with Actions.
+- [ ] **Hardening:** NetworkPolicy so only trip-service can reach driver-api, secrets from Sealed Secrets or External Secrets, HPA on trip-service, Postgres backups.
+
+## Licence
+
+MIT

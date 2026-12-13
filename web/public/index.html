@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FairRide LK: fair tuk-tuk fares</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="app.css" />
+</head>
+<body>
+  <header><a href="/">FairRide LK</a><small>Fair fare, every ride</small></header>
+  <main>
+    <h1>Where are you going?</h1>
+    <div class="card">
+      <label for="q">Search a place</label>
+      <div class="row"><input id="q" placeholder="e.g. Galle Face Green" /><button id="go" style="flex:0">Search</button></div>
+      <div class="results" id="results"></div>
+      <p class="muted">Or tap the map to drop your destination.</p>
+    </div>
+    <div id="map"></div>
+    <div class="card" id="estimate" hidden>
+      <div class="muted" id="destName"></div>
+      <div class="big" id="estFare"></div>
+      <div class="muted" id="estInfo"></div>
+    </div>
+    <div class="card">
+      <h2>Next: scan the driver's QR</h2>
+      <p class="muted">Ask the driver to tap <b>New ride</b> and scan the QR on their phone with your camera. Your destination and estimate go with you.</p>
+      <label for="code">No camera? Type the code under the QR</label>
+      <div class="row"><input id="code" placeholder="e.g. 3FA9C21B7D" autocapitalize="characters" /><button id="useCode" style="flex:0">Connect</button></div>
+    </div>
+    <p class="muted"><a href="driver.html">I am a driver</a> · <a href="admin.html">Fare authority</a></p>
+  </main>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script type="module">
+    import { api, $, rs, store, rateLine, escapeHtml } from './common.js';
+
+    const map = L.map('map').setView([6.9271, 79.8612], 13); // Colombo
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
+    let here = null, destMarker = null, routeLine = null;
+
+    navigator.geolocation?.getCurrentPosition((p) => {
+      here = { lat: p.coords.latitude, lng: p.coords.longitude };
+      L.circleMarker([here.lat, here.lng], { radius: 7, color: '#0b7a4b' }).addTo(map).bindTooltip('You');
+      map.setView([here.lat, here.lng], 14);
+    }, () => {}, { enableHighAccuracy: true, timeout: 8000 });
+
+    async function search() {
+      const q = $('#q').value.trim();
+      if (!q) return;
+      $('#results').innerHTML = '<p class="muted">Searching...</p>';
+      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=lk&q=${encodeURIComponent(q)}`;
+      const list = await fetch(url).then((r) => r.json()).catch(() => []);
+      $('#results').innerHTML = list.length ? '' : '<p class="muted">No places found.</p>';
+      for (const p of list) {
+        const b = document.createElement('button');
+        b.textContent = p.display_name;
+        b.onclick = () => { $('#results').innerHTML = ''; setDestination({ name: p.display_name.split(',').slice(0, 2).join(','), lat: +p.lat, lng: +p.lon }); };
+        $('#results').append(b);
+      }
+    }
+    $('#go').onclick = search;
+    $('#q').addEventListener('keydown', (e) => e.key === 'Enter' && search());
+    map.on('click', (e) => setDestination({ name: 'Pinned location', lat: e.latlng.lat, lng: e.latlng.lng }));
+
+    async function setDestination(dest) {
+      destMarker?.remove(); routeLine?.remove();
+      destMarker = L.marker([dest.lat, dest.lng]).addTo(map);
+      const from = here || map.getCenter();
+      let km = null;
+      try {
+        // Road distance from the free OSRM demo server (fine for a demo, self-host it later).
+        const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${from.lng},${from.lat};${dest.lng},${dest.lat}?overview=full&geometries=geojson`).then((x) => x.json());
+        const route = r.routes?.[0];
+        if (route) {
+          km = route.distance / 1000;
+          routeLine = L.geoJSON(route.geometry, { style: { color: '#0b7a4b', weight: 5 } }).addTo(map);
+          map.fitBounds(routeLine.getBounds(), { padding: [20, 20] });
+        }
+      } catch {}
+      if (km == null) km = map.distance([from.lat, from.lng], [dest.lat, dest.lng]) * 1.3 / 1000; // straight line + 30%
+      const est = await api(`/api/trip/estimate?km=${km.toFixed(2)}`);
+      $('#estimate').hidden = false;
+      $('#destName').textContent = `To ${dest.name}`;
+      $('#estFare').textContent = `About ${rs(est.fareRs)}`;
+      $('#estInfo').innerHTML = `${km.toFixed(1)} km by road${here ? '' : ' (from map centre)'} · ${rateLine(est.rate)}`;
+      store.set('plan', { destination: dest, estimateKm: Number(km.toFixed(2)) });
+    }
+
+    $('#useCode').onclick = () => {
+      const c = $('#code').value.trim().toUpperCase();
+      if (c) location.href = `ride.html?c=${encodeURIComponent(c)}`;
+    };
+  </script>
+</body>
+</html>

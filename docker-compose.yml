@@ -1,0 +1,51 @@
+name: fairride
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: fairride
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fairride}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fairride"]
+      interval: 5s
+      retries: 20
+
+  driver-api:
+    build: ./services/driver-api
+    environment:
+      PORT: 3001
+      DATABASE_URL: postgres://fairride:${POSTGRES_PASSWORD:-fairride}@postgres:5432/driver_db
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-change-me-admin}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:-change-me-internal}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: unless-stopped
+
+  trip-service:
+    build: ./services/trip-service
+    environment:
+      PORT: 3002
+      DATABASE_URL: postgres://fairride:${POSTGRES_PASSWORD:-fairride}@postgres:5432/trip_db
+      DRIVER_API_URL: http://driver-api:3001
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:-change-me-internal}
+    depends_on:
+      postgres: { condition: service_healthy }
+      driver-api: { condition: service_healthy }
+    restart: unless-stopped
+
+  web:
+    build: ./web
+    ports:
+      - "8080:80"
+    depends_on:
+      - driver-api
+      - trip-service
+    restart: unless-stopped
+
+volumes:
+  pgdata:
