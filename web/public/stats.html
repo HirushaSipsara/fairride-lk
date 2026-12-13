@@ -10,6 +10,8 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;600;800&family=Instrument+Sans:wght@400;500;600;700&family=Unbounded:wght@500;700;800&display=swap" />
   <link rel="stylesheet" href="/assets/app.css" />
   <style>
+    @media (max-width: 720px) { .charts { grid-template-columns: minmax(0, 1fr); } }
+    @media (max-width: 420px) { .topbar-right .btn.saffron { display: none; } }
     .bars { display: grid; grid-template-columns: repeat(24, 1fr); gap: 4px; align-items: end; height: 180px; margin-top: 10px; }
     .bars i { display: block; background: var(--ink); border-radius: 4px 4px 0 0; min-height: 3px; position: relative; transition: height .6s var(--ease); }
     .bars i.peak { background: var(--saffron); }
@@ -24,17 +26,18 @@
   </style>
 </head>
 <body>
+  <script>try{var t=JSON.parse(localStorage.getItem('theme'));if((t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))==='dark')document.body.classList.add('dark')}catch(e){}</script>
   <div class="stripe"></div>
   <header class="topbar"><div id="brand"></div><div class="topbar-right"><a class="btn sm saffron" href="/passenger.html">Get a fair fare</a></div></header>
   <main class="wrap stack reveal">
     <div class="hero-data"><span class="eyebrow">Open data · last 30 days · anonymised</span><h1 style="margin-top:8px">How tuk-tuk fares look when everyone sees the meter.</h1>
       <p class="muted" style="max-width:60ch">No passenger data is ever collected. These totals are published so the public, researchers and the fare authority can check the system works.</p></div>
     <div class="grid-4" id="kpis"></div>
-    <div class="grid-2" style="align-items:start">
+    <div class="grid-2 charts" style="align-items:start">
       <div class="card"><div class="card-head"><h2>Rides by hour of day</h2><span class="chip saffron" id="peak"></span></div><div class="bars" id="bars"></div><div class="axis" id="axis"></div></div>
       <div class="card"><div class="card-head"><h2>Daily rides and average fare</h2></div><div class="days" id="days"></div></div>
     </div>
-    <div class="card"><div class="card-head"><h2>Official rates in use</h2><span class="muted small">Set by the fare authority</span></div><div class="table-wrap"><table class="table"><thead><tr><th>Province</th><th>First km</th><th>Each extra km</th><th>5 km ride</th><th>Effective</th></tr></thead><tbody id="rates"></tbody></table></div></div>
+    <div class="card"><div class="card-head"><h2>Official rates in use</h2><span class="muted small">Set by the fare authority</span></div><div class="table-wrap"><table class="table stack"><thead><tr><th>Province</th><th>First km</th><th>Each extra km</th><th>5 km ride</th><th>Effective</th></tr></thead><tbody id="rates"></tbody></table></div></div>
     <p class="small muted" style="margin:0">Raw numbers as JSON: <a href="/api/trip/public/stats">/api/trip/public/stats</a></p>
     <footer class="foot"></footer>
   </main>
@@ -54,7 +57,7 @@
     $('#peak').textContent = s.trips ? `Busiest ${String(peakH).padStart(2, '0')}:00` : 'No rides yet';
     const dmax = Math.max(1, ...s.byDay.map((d) => d.n));
     $('#days').innerHTML = s.byDay.length ? s.byDay.map((d) => `<div class="day"><span class="mono muted">${d.day.slice(5)}</span><span class="track"><i style="width:${(d.n / dmax) * 100}%"></i></span><span class="num" style="text-align:right">${d.n} · ${rs(d.avg_fare)}</span></div>`).join('') : '<div class="empty">No rides in the last 14 days.</div>';
-    $('#rates').innerHTML = rates.map((r) => `<tr><td><b>${escapeHtml(r.province)}</b></td><td class="num">${rs(r.firstKmRs)}</td><td class="num">${rs(r.perKmRs)}</td><td class="num">${rs(r.firstKmRs + 4 * r.perKmRs)}</td><td class="muted small">${dateOnly(r.effectiveFrom)}</td></tr>`).join('');
+    $('#rates').innerHTML = rates.map((r) => `<tr><td><b>${escapeHtml(r.province)}</b></td><td class="num" data-label="First km">${rs(r.firstKmRs)}</td><td class="num" data-label="Each extra km">${rs(r.perKmRs)}</td><td class="num" data-label="5 km ride">${rs(r.firstKmRs + 4 * r.perKmRs)}</td><td class="muted small" data-label="Effective">${dateOnly(r.effectiveFrom)}</td></tr>`).join('');
   </script>
 </body>
 </html>

@@ -91,6 +91,31 @@
     .site-foot .foot { border-top: 0; margin-top: 0; }
     .site-foot { border-top: 1px solid var(--line); }
     @media (max-width: 520px) { .nav-links .btn.ghost { display: none; } }
+    /* ---- landing top bar: links move into the menu on small screens ---- */
+    .topbar .nav-links { margin-left: auto; }
+    .topbar .topbar-right { margin-left: 8px; }
+    @media (max-width: 860px) { .topbar .nav-links .btn.ghost { display: none; } }
+    @media (max-width: 420px) { .topbar .nav-links { display: none; } .topbar #brand .brand-tag { display: none; } }
+
+    /* ---- phone mock on small screens: smaller, upright, stickers kept inside the screen ---- */
+    @media (max-width: 520px) {
+      .stage { min-height: 0; padding: 28px 0 36px; }
+      .phone { width: min(270px, 74vw); border-radius: 38px; }
+      .sticker { padding: 8px 11px; font-size: .86rem; }
+      .sticker.s1 { right: 0; top: 6px; }
+      .sticker.s1 b { font-size: 1.02rem; }
+      .sticker.s2 { left: 0; bottom: 4px; }
+      .hero h1 { font-size: clamp(2.2rem, 11vw, 3rem); }
+    }
+    body.dark .sticker.s1 { background: var(--ink-2); border-color: var(--line-2); }
+    body.dark .sticker.s1 b { color: var(--saffron); }
+    body.dark .fact { border-color: var(--line-2); }
+    body.dark .band:not(.dark) { background: transparent; }
+    body.dark .role-btn.drv { background: #f6f0e4; color: var(--ink); }
+    body.dark .role-btn.drv small { color: #6e6658; }
+    body.dark .band.dark { background: #0d0c0a; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+    body.dark .cta .btn { --bg: var(--ink); --fg: #f6f0e4; background: var(--ink); color: #f6f0e4; }
+
     /* ---- small animations ---- */
     .sticker.s1 { animation: bob1 5s ease-in-out infinite; }
     .sticker.s2 { animation: bob2 5.5s ease-in-out .8s infinite; }
@@ -114,6 +139,7 @@
   </style>
 </head>
 <body>
+  <script>try{var t=JSON.parse(localStorage.getItem('theme'));if((t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))==='dark')document.body.classList.add('dark')}catch(e){}</script>
   <div class="stripe"></div>
   <header class="topbar">
     <div id="brand"></div>
@@ -224,9 +250,10 @@
   </div></footer>
 
   <script type="module">
-    import { $, $$, api, icon, rs, brandHtml, footerInner } from '/assets/common.js';
+    import { $, $$, api, icon, rs, brandHtml, footerInner, mountTopbarTools } from '/assets/common.js';
     $('#footInner').outerHTML = footerInner();
     $('#brand').innerHTML = brandHtml();
+    mountTopbarTools($('.topbar'));
     $$('[data-ic]').forEach((el) => { el.innerHTML = icon[el.dataset.ic]; el.style.display = el.style.display || 'inline-grid'; });
     $$('[data-ic2]').forEach((el) => el.insertAdjacentHTML('afterbegin', icon[el.dataset.ic2]));
 

@@ -75,7 +75,68 @@ export const icon = {
   eye: P('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>'),
   globe: P('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'),
   locate: P('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/>'),
+  sun: P('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+  moon: P('<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/>'),
+  menu: P('<path d="M4 7h16M4 12h16M4 17h16"/>'),
 };
+
+// ---------- theme: one light/dark choice shared by every page ----------
+// Each page also runs a one-line inline script right after <body> so the saved theme applies before first paint.
+const systemTheme = () => (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+export const getTheme = () => store.get('theme') || systemTheme();
+export function applyTheme(theme = getTheme()) {
+  document.body.classList.toggle('dark', theme === 'dark');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#15130f' : '#f4eee3');
+  $$('.theme-btn').forEach((b) => {
+    b.innerHTML = theme === 'dark' ? icon.sun : icon.moon;
+    b.setAttribute('aria-label', theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+    b.title = b.getAttribute('aria-label');
+  });
+}
+export function themeButton(extraClass = '') {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = `icon-btn theme-btn ${extraClass}`.trim();
+  b.onclick = () => { const next = getTheme() === 'dark' ? 'light' : 'dark'; store.set('theme', next); applyTheme(next); };
+  return b;
+}
+// Follow the system setting live until the user picks a theme themselves.
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { if (!store.get('theme')) applyTheme(); });
+if (document.body) applyTheme();
+
+// Theme switch and, on small screens, a menu button that opens the site links.
+export function mountTopbarTools(bar = $('.topbar'), active = '') {
+  if (!bar || $('.theme-btn', bar)) return;
+  let right = $('.topbar-right', bar);
+  if (!right) { right = document.createElement('div'); right.className = 'topbar-right'; bar.append(right); }
+  right.append(themeButton());
+  const mb = document.createElement('button');
+  mb.type = 'button';
+  mb.className = 'icon-btn menu-btn';
+  mb.innerHTML = icon.menu;
+  mb.setAttribute('aria-label', 'Open menu');
+  mb.setAttribute('aria-expanded', 'false');
+  const sheet = document.createElement('nav');
+  sheet.className = 'menu-sheet';
+  sheet.id = 'menuSheet';
+  sheet.hidden = true;
+  sheet.setAttribute('aria-label', 'Menu');
+  mb.setAttribute('aria-controls', sheet.id);
+  sheet.innerHTML = [['home', '/', 'Home'], ...NAV, ['staff', '/authority/', 'Authority staff']]
+    .map(([k, href, label]) => `<a href="${href}"${k === active ? ' aria-current="page"' : ''}>${label}${icon.arrow}</a>`).join('');
+  const setOpen = (open) => {
+    sheet.hidden = !open;
+    mb.setAttribute('aria-expanded', String(open));
+    mb.innerHTML = open ? icon.close : icon.menu;
+    mb.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+  };
+  mb.onclick = (e) => { e.stopPropagation(); setOpen(sheet.hidden); };
+  document.addEventListener('click', (e) => { if (!sheet.hidden && !sheet.contains(e.target)) setOpen(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sheet.hidden) { setOpen(false); mb.focus(); } });
+  right.append(mb);
+  bar.append(sheet);
+  applyTheme();
+}
 
 // ---------- shared page chrome: back button, top nav, footer ----------
 // Every inner page calls mountChrome() so navigation looks and works the same everywhere.
@@ -113,6 +174,7 @@ export function mountChrome({ tag, active = '', back = '/', backLabel = 'Back', 
     nav.setAttribute('aria-label', 'Main');
     nav.innerHTML = NAV.map(([k, href, label]) => `<a href="${href}"${k === active ? ' aria-current="page"' : ''}>${label}</a>`).join('');
     left.after(nav);
+    mountTopbarTools(bar, active);
   }
   if (footer) {
     let f = $('footer.foot');

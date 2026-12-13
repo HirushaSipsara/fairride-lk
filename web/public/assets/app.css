@@ -452,3 +452,82 @@ body.dark .toast:not(.err) { background: var(--paper); color: var(--ink); }
   .topbar, .stripe, .no-print, .toasts { display: none !important; }
   .card { box-shadow: none; border: 1px solid #ccc; }
 }
+
+/* ==========================================================================
+   Menu sheet, theme switch, phone fixes and dark-mode gaps (Dec 2026)
+   ========================================================================== */
+.topbar { flex-wrap: nowrap; }
+.topbar-right { flex: none; }
+.theme-btn, .menu-btn { flex: none; }
+.theme-btn svg { transition: transform 0.35s var(--ease); }
+.theme-btn:active svg { transform: rotate(-30deg) scale(0.9); }
+.menu-btn { display: none; }
+.menu-sheet {
+  position: absolute; top: calc(100% + 8px); right: clamp(12px, 4vw, 32px); width: min(300px, calc(100vw - 24px));
+  display: grid; padding: 8px; border-radius: var(--r-lg); background: var(--card); border: 1px solid var(--line);
+  box-shadow: var(--shadow-lg); animation: menuIn 0.18s var(--ease);
+}
+.menu-sheet a {
+  display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 0 14px;
+  border-radius: 12px; text-decoration: none; font-weight: 600;
+}
+.menu-sheet a svg { width: 18px; height: 18px; color: var(--muted); }
+.menu-sheet a:hover, .menu-sheet a[aria-current="page"] { background: var(--paper-2); }
+.menu-sheet a:last-child { margin-top: 6px; border-top: 1px solid var(--line); border-radius: 0 0 12px 12px; color: var(--muted); }
+@keyframes menuIn { from { opacity: 0; transform: translateY(-6px); } }
+body.dark .menu-sheet { background: var(--ink-2); }
+body.dark .menu-sheet a:hover, body.dark .menu-sheet a[aria-current="page"] { background: var(--ink-3); }
+@media (max-width: 860px) { .menu-btn { display: inline-grid; } }
+
+/* Comfortable tap targets everywhere (44px) */
+.icon-btn { min-width: 44px; min-height: 44px; }
+.seg button { min-height: 38px; min-width: 40px; }
+.foot a { display: inline-flex; align-items: center; min-height: 44px; padding: 0; }
+.leaflet-touch .leaflet-bar a { width: 40px !important; height: 40px !important; line-height: 40px !important; }
+
+/* Small phones: keep the bar to one tidy row */
+@media (max-width: 520px) {
+  .topbar { gap: 8px; padding-left: 12px; padding-right: 12px; }
+  .topbar-right { gap: 6px; }
+  .topbar-left { gap: 8px; }
+  .foot { justify-content: flex-start; }
+  .foot nav { gap: 4px 18px; }
+}
+@media (max-width: 420px) {
+  .topbar-left .brand > span:last-child { display: none; }  /* logo mark only when the bar is crowded */
+  .seg button { padding: 7px 9px; min-width: 36px; }
+}
+
+/* Tables turn into labelled rows on phones */
+@media (max-width: 600px) {
+  .table.stack thead { display: none; }
+  .table.stack tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .table.stack tr:last-child { border-bottom: 0; }
+  .table.stack td { padding: 0; border: 0; }
+  .table.stack td:first-child { grid-column: 1 / -1; font-size: 1.02rem; }
+  .table.stack td[data-label]::before { content: attr(data-label); display: block; font: 600 0.66rem var(--f-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+}
+
+/* ---------- dark theme: surfaces that assumed a light page ---------- */
+body.dark .icon-btn { background: var(--ink-2); color: #f6f0e4; border-color: var(--line-2); }
+body.dark .chip.leaf { background: rgba(27, 122, 76, 0.24); color: #7fe0ad; }
+body.dark .chip.saffron { background: rgba(255, 176, 0, 0.16); color: var(--saffron-2); }
+body.dark .chip.maroon { background: rgba(142, 26, 45, 0.35); color: #ffb3bf; }
+body.dark .result:hover { border-color: var(--saffron); }
+body.dark .ticket { background: var(--ink-2); border: 1px solid var(--line); }
+body.dark .ticket::before, body.dark .ticket::after { background: var(--ink); }
+body.dark .steps li.on::before { background: #f6f0e4; }
+body.dark .foot a:hover { color: #fff; }
+body.dark .site-nav a:hover, body.dark .site-nav a[aria-current="page"] { color: #fff; background: var(--ink-3); }
+body.dark .stars button { background: var(--ink-2); }
+body.dark .skel { background: linear-gradient(90deg, var(--ink-2), var(--ink-3), var(--ink-2)); background-size: 200% 100%; }
+body.dark .leaflet-tile-pane { filter: brightness(0.7) saturate(0.5) contrast(1.1) sepia(0.15); }
+body.dark .map, body.dark .leaflet-container { background: var(--ink-2); }
+body.dark .leaflet-bar a { background: var(--ink-2); color: #f6f0e4; border-color: var(--line); }
+body.dark .leaflet-control-attribution { background: rgba(21, 19, 15, 0.7) !important; color: #a59c8c; }
+body.dark .leaflet-control-attribution a { color: #d6cdbb; }
+body.dark .input { background: var(--ink-2); color: #f6f0e4; border-color: var(--line-2); }
+body.dark .input::placeholder { color: #8f8676; }
+body.dark .muted { color: var(--muted); }
+body.dark .stripe { background: repeating-linear-gradient(-45deg, var(--saffron) 0 14px, #000 14px 28px); }
+@media (max-width: 900px) { body.dark .split-sheet { background: var(--ink); } }
