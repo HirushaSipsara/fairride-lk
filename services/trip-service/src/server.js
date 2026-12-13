@@ -266,6 +266,125 @@ app.get('/drivers/:driverId/current', async (req, reply) => {
   return publicTrip(rows[0]);
 });
 
+// ---- route lines for the maps ----
+async function pathFor(tripId) {
+  const { rows } = await pool.query(
+    'SELECT lat, lng, ts FROM trip_points WHERE trip_id=$1 ORDER BY ts LIMIT 5000',
+    [tripId],
+  );
+  return rows.map((r) => [r.lat, r.lng]);
+}
+
+app.get('/trips/:id/path', async (req, reply) => {
+  const t = await loadTrip(req, reply, { needKey: true });
+  if (!t) return;
+  return { path: await pathFor(t.id) };
+});
+
+app.get('/share/:token/path', async (req, reply) => {
+  const { rows } = await pool.query('SELECT id FROM trips WHERE share_token=$1', [req.params.token]);
+  if (!rows[0]) return reply.code(404).send({ error: 'not found' });
+  return { path: await pathFor(rows[0].id) };
+});
+
+// ---- driver's own history and today's earnings ----
+async function verifyDriver(req) {
+  const secret = req.headers['x-driver-secret'];
+  if (!secret) return null;
+  const res = await fetch(`${DRIVER_API_URL}/me`, { headers: { 'x-driver-secret': String(secret) } });
+  return res.ok ? res.json() : null;
+}
+
+app.get('/driver/trips', async (req, reply) => {
+  const d = await verifyDriver(req);
+  if (!d) return reply.code(401).send({ error: 'unknown driver' });
+  const { rows: today } = await pool.query(
+    `SELECT count(*)::int AS trips, coalesce(sum(fare_rs),0)::int AS earnings, coalesce(sum(distance_m),0)::float AS meters
+     FROM trips WHERE driver_id=$1 AND status='ended'
+       AND (ended_at AT TIME ZONE 'Asia/Colombo')::date = (now() AT TIME ZONE 'Asia/Colombo')::date`,
+    [d.id],
+  );
+  const { rows } = await pool.query(
+    `SELECT t.*, r.stars FROM trips t LEFT JOIN ratings r ON r.trip_id = t.id
+     WHERE t.driver_id=$1 AND t.status IN ('ended','cancelled') ORDER BY t.created_at DESC LIMIT 25`,
+    [d.id],
+  );
+  const { rows: rating } = await pool.query(
+    `SELECT round(avg(r.stars)::numeric, 1)::float AS avg, count(*)::int AS n
+     FROM ratings r JOIN trips t ON t.id = r.trip_id WHERE t.driver_id=$1`,
+    [d.id],
+  );
+  return {
+    today: { trips: today[0].trips, earningsRs: today[0].earnings, km: Math.round(today[0].meters) / 1000 },
+    rating: rating[0],
+    trips: rows.map((t) => ({ ...publicTrip(t), stars: t.stars })),
+  };
+});
+
+// ---- fare authority overview ----
+const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'change-me-admin';
+
+app.get('/admin/stats', async (req, reply) => {
+  if (req.headers['x-admin-token'] !== ADMIN_TOKEN) return reply.code(401).send({ error: 'admin token required' });
+  const { rows: k } = await pool.query(`
+    SELECT
+      count(*) FILTER (WHERE status='active')::int AS active_now,
+      count(*) FILTER (WHERE status='ended' AND (ended_at AT TIME ZONE 'Asia/Colombo')::date = (now() AT TIME ZONE 'Asia/Colombo')::date)::int AS ended_today,
+      count(*) FILTER (WHERE status='ended')::int AS ended_total,
+      coalesce(round(avg(fare_rs) FILTER (WHERE status='ended')), 0)::int AS avg_fare,
+      coalesce(sum(distance_m) FILTER (WHERE status='ended'), 0)::float AS meters
+    FROM trips`);
+  const { rows: r } = await pool.query('SELECT round(avg(stars)::numeric,1)::float AS avg, count(*)::int AS n FROM ratings');
+  const { rows: fb } = await pool.query(`
+    SELECT r.stars, r.comment, r.created_at, t.driver, t.fare_rs, t.distance_m, t.id
+    FROM ratings r JOIN trips t ON t.id = r.trip_id
+    ORDER BY (r.comment IS NULL), r.stars ASC, r.created_at DESC LIMIT 30`);
+  const { rows: estimates } = await pool.query(`
+    SELECT count(*)::int AS n, coalesce(round(avg(abs(fare_rs - est_fare_rs)::numeric / nullif(est_fare_rs,0) * 100), 1), 0)::float AS avg_gap_pct
+    FROM trips WHERE status='ended' AND est_fare_rs IS NOT NULL`);
+  return {
+    activeNow: k[0].active_now,
+    endedToday: k[0].ended_today,
+    endedTotal: k[0].ended_total,
+    avgFareRs: k[0].avg_fare,
+    totalKm: Math.round(k[0].meters) / 1000,
+    rating: r[0],
+    estimateAccuracy: estimates[0],
+    feedback: fb.map((f) => ({
+      tripId: f.id, stars: f.stars, comment: f.comment, at: f.created_at,
+      driver: f.driver, fareRs: f.fare_rs, distanceKm: Math.round(f.distance_m) / 1000,
+    })),
+  };
+});
+
+// ---- open data: anonymised totals anyone can see ----
+app.get('/public/stats', async () => {
+  const { rows: k } = await pool.query(`
+    SELECT count(*)::int AS trips,
+           coalesce(sum(distance_m),0)::float AS meters,
+           coalesce(round(avg(fare_rs)),0)::int AS avg_fare,
+           coalesce(percentile_cont(0.5) WITHIN GROUP (ORDER BY distance_m),0)::float AS median_m,
+           count(DISTINCT driver_id)::int AS drivers
+    FROM trips WHERE status='ended' AND ended_at > now() - interval '30 days'`);
+  const { rows: hours } = await pool.query(`
+    SELECT extract(hour FROM started_at AT TIME ZONE 'Asia/Colombo')::int AS h, count(*)::int AS n
+    FROM trips WHERE status='ended' AND ended_at > now() - interval '30 days' GROUP BY 1`);
+  const byHour = Array.from({ length: 24 }, (_, h) => hours.find((x) => x.h === h)?.n || 0);
+  const { rows: days } = await pool.query(`
+    SELECT to_char((ended_at AT TIME ZONE 'Asia/Colombo')::date, 'YYYY-MM-DD') AS day, count(*)::int AS n, coalesce(round(avg(fare_rs)),0)::int AS avg_fare
+    FROM trips WHERE status='ended' AND ended_at > now() - interval '14 days' GROUP BY 1 ORDER BY 1`);
+  return {
+    windowDays: 30,
+    trips: k[0].trips,
+    totalKm: Math.round(k[0].meters) / 1000,
+    avgFareRs: k[0].avg_fare,
+    medianKm: Math.round(k[0].median_m) / 1000,
+    activeDrivers: k[0].drivers,
+    byHour,
+    byDay: days,
+  };
+});
+
 await migrate();
 await app.listen({ port: PORT, host: '0.0.0.0' });
 

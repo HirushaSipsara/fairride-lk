@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#f4eee3" />
+  <title>Open data · FairRide LK</title>
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;600;800&family=Instrument+Sans:wght@400;500;600;700&family=Unbounded:wght@500;700;800&display=swap" />
+  <link rel="stylesheet" href="assets/app.css" />
+  <style>
+    .bars { display: grid; grid-template-columns: repeat(24, 1fr); gap: 4px; align-items: end; height: 180px; margin-top: 10px; }
+    .bars i { display: block; background: var(--ink); border-radius: 4px 4px 0 0; min-height: 3px; position: relative; transition: height .6s var(--ease); }
+    .bars i.peak { background: var(--saffron); }
+    .bars i:hover::after { content: attr(data-t); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; font: 600 .72rem var(--f-mono); padding: 4px 7px; border-radius: 6px; white-space: nowrap; }
+    .axis { display: grid; grid-template-columns: repeat(24, 1fr); gap: 4px; font: .64rem var(--f-mono); color: var(--muted); margin-top: 6px; text-align: center; }
+    .axis span:nth-child(odd) { visibility: hidden; }
+    .days { display: grid; gap: 8px; }
+    .day { display: grid; grid-template-columns: 60px 1fr 120px; gap: 10px; align-items: center; font-size: .86rem; }
+    .day .track { height: 12px; background: var(--paper-2); border-radius: 9px; overflow: hidden; }
+    .day .track i { display: block; height: 100%; background: var(--ink); border-radius: 9px; }
+    .hero-data h1 { max-width: 18ch; }
+  </style>
+</head>
+<body>
+  <div class="stripe"></div>
+  <header class="topbar"><div id="brand"></div><a class="btn sm saffron" href="/">Get a fair fare</a></header>
+  <main class="wrap stack reveal">
+    <div class="hero-data"><span class="eyebrow">Open data · last 30 days · anonymised</span><h1 style="margin-top:8px">How tuk-tuk fares look when everyone sees the meter.</h1>
+      <p class="muted" style="max-width:60ch">No passenger data is ever collected. These totals are published so the public, researchers and the fare authority can check the system works.</p></div>
+    <div class="grid-4" id="kpis"></div>
+    <div class="grid-2" style="align-items:start">
+      <div class="card"><div class="card-head"><h2>Rides by hour of day</h2><span class="chip saffron" id="peak"></span></div><div class="bars" id="bars"></div><div class="axis" id="axis"></div></div>
+      <div class="card"><div class="card-head"><h2>Daily rides and average fare</h2></div><div class="days" id="days"></div></div>
+    </div>
+    <div class="card"><div class="card-head"><h2>Official rates in use</h2><span class="muted small">Set by the fare authority</span></div><div class="table-wrap"><table class="table"><thead><tr><th>Province</th><th>First km</th><th>Each extra km</th><th>5 km ride</th><th>Effective</th></tr></thead><tbody id="rates"></tbody></table></div></div>
+    <footer class="foot"><span>FairRide LK · open source (MIT)</span><nav><a href="/">Passenger</a><a href="driver.html">Drivers</a><a href="admin.html">Fare authority</a><a href="/api/trip/public/stats">Raw JSON</a></nav></footer>
+  </main>
+  <script type="module">
+    import { $, api, rs, dateOnly, brandHtml, escapeHtml } from './assets/common.js';
+    $('#brand').innerHTML = brandHtml('Open data');
+    const [s, rates] = await Promise.all([api('/api/trip/public/stats'), api('/api/driver/rates')]);
+    $('#kpis').innerHTML = [
+      ['accent', 'Metered rides', s.trips.toLocaleString('en-LK')],
+      ['', 'Kilometres metered', Math.round(s.totalKm).toLocaleString('en-LK')],
+      ['', 'Average fare', rs(s.avgFareRs)],
+      ['', 'Active drivers', s.activeDrivers],
+    ].map(([c, k, v]) => `<div class="stat ${c}"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+    const max = Math.max(1, ...s.byHour), peakH = s.byHour.indexOf(Math.max(...s.byHour));
+    $('#bars').innerHTML = s.byHour.map((n, h) => `<i class="${n === max && n > 0 ? 'peak' : ''}" style="height:${(n / max) * 100}%" data-t="${String(h).padStart(2, '0')}:00 · ${n}"></i>`).join('');
+    $('#axis').innerHTML = s.byHour.map((_, h) => `<span>${h}</span>`).join('');
+    $('#peak').textContent = s.trips ? `Busiest ${String(peakH).padStart(2, '0')}:00` : 'No rides yet';
+    const dmax = Math.max(1, ...s.byDay.map((d) => d.n));
+    $('#days').innerHTML = s.byDay.length ? s.byDay.map((d) => `<div class="day"><span class="mono muted">${d.day.slice(5)}</span><span class="track"><i style="width:${(d.n / dmax) * 100}%"></i></span><span class="num" style="text-align:right">${d.n} · ${rs(d.avg_fare)}</span></div>`).join('') : '<div class="empty">No rides in the last 14 days.</div>';
+    $('#rates').innerHTML = rates.map((r) => `<tr><td><b>${escapeHtml(r.province)}</b></td><td class="num">${rs(r.firstKmRs)}</td><td class="num">${rs(r.perKmRs)}</td><td class="num">${rs(r.firstKmRs + 4 * r.perKmRs)}</td><td class="muted small">${dateOnly(r.effectiveFrom)}</td></tr>`).join('');
+  </script>
+</body>
+</html>

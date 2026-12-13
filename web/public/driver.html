@@ -2,104 +2,232 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>FairRide LK: driver</title>
-  <link rel="stylesheet" href="app.css" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#15130f" />
+  <title>Driver · FairRide LK</title>
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;600;800&family=Instrument+Sans:wght@400;500;600;700&family=Noto+Sans+Sinhala:wght@400;600;700&family=Noto+Sans+Tamil:wght@400;600;700&family=Unbounded:wght@500;700;800&display=swap" />
+  <link rel="stylesheet" href="assets/app.css" />
+  <style>
+    .hello h1 { font-size: clamp(1.6rem, 6vw, 2.3rem); }
+    .new-ride {
+      position: relative; width: 100%; border: 0; cursor: pointer; text-align: left; overflow: hidden;
+      border-radius: 28px; padding: 26px 24px; background: var(--saffron); color: var(--ink);
+      box-shadow: inset 0 -6px 0 rgba(0,0,0,.18), 0 20px 40px -20px rgba(255,176,0,.6);
+      transition: transform .15s var(--ease);
+    }
+    .new-ride:active { transform: scale(.985); }
+    .new-ride b { display: block; font: 800 1.7rem/1.05 var(--f-display); letter-spacing: -.04em; }
+    .new-ride span { font-weight: 600; opacity: .75; }
+    .new-ride svg.bg { position: absolute; right: -14px; bottom: -18px; width: 140px; height: 140px; opacity: .16; }
+    .qr-wrap { position: relative; width: min(78vw, 300px); margin: 6px auto 0; }
+    .qr-wrap img { width: 100%; border-radius: 22px; background: #fff; padding: 14px; box-shadow: 0 0 0 6px var(--saffron); transition: opacity .3s; }
+    .big-code { font: 800 1.7rem var(--f-mono); letter-spacing: .22em; text-align: center; margin-top: 22px; }
+    .trip-live { border: 1.5px solid rgba(127, 224, 173, .35); background: linear-gradient(180deg, rgba(27,122,76,.18), transparent); }
+    .hist-fare { font: 800 1.05rem var(--f-mono); }
+    .onboard-art { display: grid; place-items: center; height: 120px; border-radius: 24px; background: repeating-linear-gradient(-45deg, var(--saffron) 0 18px, var(--ink-2) 18px 36px); margin-bottom: 18px; }
+    .onboard-art .brand-mark { width: 72px; height: 72px; border-radius: 22px; border: 4px solid var(--ink); }
+    .onboard-art .brand-mark svg { width: 46px; height: 46px; }
+    .timeline { list-style: none; padding: 0; margin: 14px 0 0; }
+    .timeline li { position: relative; padding: 0 0 18px 30px; }
+    .timeline li::before { content: ""; position: absolute; left: 6px; top: 6px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--muted); background: var(--ink); }
+    .timeline li::after { content: ""; position: absolute; left: 11px; top: 20px; bottom: 0; width: 2px; background: var(--line-2); }
+    .timeline li:last-child::after { display: none; }
+    .timeline li.done::before { background: var(--leaf); border-color: var(--leaf); }
+    .timeline li.now::before { background: var(--saffron); border-color: var(--saffron); box-shadow: 0 0 0 5px rgba(255,176,0,.2); }
+  </style>
 </head>
-<body>
-  <header><a href="/">FairRide LK</a><small>Driver</small></header>
-  <main>
-    <p class="error" id="err" hidden></p>
+<body class="dark">
+  <div class="stripe"></div>
+  <header class="topbar">
+    <div id="brand"></div>
+    <div class="topbar-right"><button class="icon-btn" id="logout" hidden aria-label="Sign out"></button></div>
+  </header>
 
-    <div class="card" id="signup" hidden>
-      <h1>Join FairRide</h1>
-      <p class="muted">The fare authority checks your details before you can take rides.</p>
-      <label>Full name</label><input id="name" />
-      <label>Phone</label><input id="phone" type="tel" placeholder="07X XXX XXXX" />
-      <label>Vehicle plate</label><input id="plate" placeholder="WP ABC-1234" />
-      <label>Province</label>
-      <select id="province"><option>Western</option><option>Central</option><option>Southern</option><option>Northern</option><option>Eastern</option><option>North Western</option><option>North Central</option><option>Uva</option><option>Sabaragamuwa</option></select>
-      <p><button id="register" style="width:100%">Sign up</button></p>
-    </div>
+  <main class="wrap narrow">
+    <!-- sign up -->
+    <section id="signup" hidden class="reveal">
+      <div class="onboard-art"><span class="brand-mark" id="bigMark"></span></div>
+      <span class="eyebrow">Driver registration</span>
+      <h1 style="margin:6px 0 8px">Honest fares win passengers.</h1>
+      <p class="muted" style="margin:0 0 18px">Get verified by the fare authority. Passengers see your name, photo and plate before every ride.</p>
+      <form class="card" id="signupForm">
+        <label class="field"><span>Full name</span><input class="input" id="name" required autocomplete="name" placeholder="e.g. Sunil Perera" /></label>
+        <label class="field"><span>Mobile number</span><input class="input" id="phone" required type="tel" inputmode="tel" autocomplete="tel" placeholder="07X XXX XXXX" pattern="[0-9 +]{9,15}" /></label>
+        <label class="field"><span>Vehicle number plate</span><input class="input code" id="plate" required placeholder="WP ABC-1234" style="letter-spacing:.12em" /></label>
+        <label class="field"><span>Province you drive in</span>
+          <select class="input" id="province"><option>Western</option><option>Central</option><option>Southern</option><option>Northern</option><option>Eastern</option><option>North Western</option><option>North Central</option><option>Uva</option><option>Sabaragamuwa</option></select>
+        </label>
+        <div style="margin-top:16px" id="platePreview"></div>
+        <button class="btn saffron lg block" style="margin-top:18px">Register</button>
+        <p class="muted small" style="margin:12px 0 0">By registering you agree that your name, plate and ride totals are shared with the fare authority. Passengers are never asked for personal data.</p>
+      </form>
+    </section>
 
-    <div id="home" hidden>
-      <div class="card" id="me"></div>
-      <div class="card" id="pending" hidden><p>Waiting for approval by the fare authority. This page updates by itself.</p></div>
-      <div class="card" id="ride" hidden>
-        <button id="newRide" style="width:100%">New ride</button>
-        <div id="qrBox" hidden>
-          <p class="muted" style="text-align:center">Passenger scans this with their phone camera</p>
-          <img class="qr" id="qr" alt="Ride QR code" />
-          <div class="code" id="code"></div>
-          <p class="muted" style="text-align:center" id="countdown"></p>
-        </div>
+    <!-- pending -->
+    <section id="pending" hidden class="reveal stack">
+      <div class="card" id="pendingMe"></div>
+      <div class="card">
+        <h2>Verification in progress</h2>
+        <ul class="timeline">
+          <li class="done"><b>Registered</b><div class="muted small">Your details were sent.</div></li>
+          <li class="now"><b>Fare authority review</b><div class="muted small">They check your licence and vehicle. This page updates by itself.</div></li>
+          <li><b>Start taking fair rides</b><div class="muted small">You will get the New ride button.</div></li>
+        </ul>
       </div>
-      <div class="card" id="trip" hidden>
-        <div class="muted" id="tripStatus"></div>
-        <div class="big" id="fare"></div>
-        <div class="stats"><div><div class="muted">Distance</div><b id="dist"></b></div><div><div class="muted">Estimate</div><b id="est"></b></div></div>
-        <p class="muted" id="dest"></p>
+    </section>
+
+    <!-- home -->
+    <section id="home" hidden class="stack reveal">
+      <div class="row between hello">
+        <div><span class="eyebrow" id="greet"></span><h1 id="hello"></h1></div>
+        <div id="meAvatar"></div>
       </div>
-      <p class="muted">Signed in on this phone. <a href="#" id="logout">Sign out</a></p>
-    </div>
+      <div id="mePlate"></div>
+
+      <div id="live"></div>
+
+      <div class="grid-2">
+        <div class="stat accent"><div class="k">Earned today</div><div class="v" id="sEarn">Rs. 0</div></div>
+        <div class="stat"><div class="k">Rides today</div><div class="v" id="sTrips">0</div></div>
+        <div class="stat"><div class="k">Distance today</div><div class="v" id="sKm">0 km</div></div>
+        <div class="stat"><div class="k">Rating</div><div class="v" id="sRate">-</div></div>
+      </div>
+
+      <button class="new-ride" id="newRide">
+        <b>New ride</b><span>Show a one-time QR to your passenger</span>
+        <svg class="bg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>
+      </button>
+
+      <div class="card">
+        <div class="card-head"><h2>Recent rides</h2><span class="muted small" id="histCount"></span></div>
+        <ul class="list" id="history"></ul>
+      </div>
+    </section>
   </main>
-  <script type="module">
-    import { api, $, rs, km, store, driverCard } from './common.js';
-    let me = store.get('driver');
-    let countdownTimer = null;
-    const showErr = (m) => { $('#err').hidden = !m; $('#err').textContent = m || ''; };
 
-    $('#register').onclick = async () => {
+  <script type="module">
+    import { $, api, store, icon, rs, km, when, toast, modal, brandHtml, plateHtml, initials, statusChip, escapeHtml } from './assets/common.js';
+
+    $('#brand').innerHTML = brandHtml('Driver');
+    $('#bigMark').innerHTML = icon.tuk;
+    $('#logout').innerHTML = icon.logout;
+
+    let me = store.get('driver'), profile = null, qrModal = null, lastTripId = null, lastStatus = null;
+    const H = () => ({ 'x-driver-secret': me.secret });
+
+    $('#plate').addEventListener('input', (e) => { $('#platePreview').innerHTML = e.target.value ? plateHtml(e.target.value, 'lg') : ''; });
+    $('#signupForm').onsubmit = async (e) => {
+      e.preventDefault();
       try {
         const d = await api('/api/driver/drivers', { method: 'POST', body: { name: $('#name').value, phone: $('#phone').value, plate: $('#plate').value, province: $('#province').value } });
-        store.set('driver', { id: d.id, secret: d.secret });
-        me = store.get('driver');
-        showErr('');
+        me = { id: d.id, secret: d.secret };
+        store.set('driver', me);
+        toast('Registered. Waiting for approval.');
         boot();
-      } catch (e) { showErr(e.message); }
+      } catch (err) { toast(err.message, 'err'); }
     };
-    $('#logout').onclick = (e) => { e.preventDefault(); if (confirm('Sign out on this phone?')) { store.del('driver'); location.reload(); } };
 
-    $('#newRide').onclick = async () => {
-      try {
-        const r = await api('/api/driver/ride-codes', { method: 'POST', headers: { 'x-driver-secret': me.secret } });
-        $('#qrBox').hidden = false;
-        $('#qr').src = r.qr;
-        $('#code').textContent = r.code;
-        clearInterval(countdownTimer);
-        countdownTimer = setInterval(() => {
-          const s = Math.round((new Date(r.expiresAt) - Date.now()) / 1000);
-          $('#countdown').textContent = s > 0 ? `Expires in ${s}s` : 'Expired. Tap New ride again.';
-          if (s <= 0) { clearInterval(countdownTimer); $('#qr').style.opacity = .2; } else $('#qr').style.opacity = 1;
-        }, 500);
-      } catch (e) { showErr(e.message); }
+    $('#logout').onclick = () => {
+      const m = modal(`<h2>Sign out on this phone?</h2><p class="muted">You will need your sign-up again to get back in on this phone. Your account is kept.</p><div class="grid-2"><button class="btn ghost" data-close>Cancel</button><button class="btn maroon" id="yes">Sign out</button></div>`);
+      $('#yes', m.el).onclick = () => { store.del('driver'); location.reload(); };
     };
+
+    function greeting() { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; }
 
     async function poll() {
       try {
-        const d = await api('/api/driver/me', { headers: { 'x-driver-secret': me.secret } });
-        $('#me').innerHTML = driverCard(d);
-        $('#pending').hidden = d.status !== 'pending';
-        $('#ride').hidden = d.status !== 'approved';
-        if (d.status !== 'approved') return;
-        const t = await api(`/api/trip/drivers/${d.id}/current`);
-        $('#trip').hidden = !t;
-        if (!t) return;
-        if (t.status !== 'ended' && t.status !== 'cancelled') { $('#qrBox').hidden = true; clearInterval(countdownTimer); }
-        $('#tripStatus').textContent = { ready: 'Passenger connected. Waiting for them to start.', active: 'Meter running', ended: 'Ride ended. Collect this fare:', cancelled: 'Ride cancelled' }[t.status];
-        $('#fare').textContent = rs(t.fareRs ?? 0);
-        $('#dist').textContent = km(t.distanceKm);
-        $('#est').textContent = t.estimate ? rs(t.estimate.fareRs) : '-';
-        $('#dest').textContent = t.destination ? `To ${t.destination.name}` : 'No destination set';
+        profile = await api('/api/driver/me', { headers: H() });
       } catch (e) {
-        if (/unknown driver/.test(e.message)) { store.del('driver'); location.reload(); }
+        if (e.status === 401) { store.del('driver'); location.reload(); }
+        return;
       }
+      $('#logout').hidden = false;
+      $('#signup').hidden = true;
+      $('#pending').hidden = profile.status === 'approved';
+      $('#home').hidden = profile.status !== 'approved';
+      if (profile.status !== 'approved') {
+        $('#pendingMe').innerHTML = `<div class="row"><div class="avatar">${escapeHtml(initials(profile.name))}</div><div class="grow"><h2>${escapeHtml(profile.name)}</h2><div style="margin-top:6px">${plateHtml(profile.plate)}</div></div></div><div style="margin-top:12px">${statusChip(profile.status)}</div>`;
+        if (profile.status === 'suspended') $('#pending').querySelector('.card:last-child').innerHTML = '<h2>Account suspended</h2><p class="muted">Contact the fare authority to find out why and how to appeal.</p>';
+        return;
+      }
+      $('#greet').textContent = greeting();
+      $('#hello').textContent = profile.name.split(' ')[0];
+      $('#meAvatar').innerHTML = `<div class="avatar">${escapeHtml(initials(profile.name))}</div>`;
+      $('#mePlate').innerHTML = `<div class="row wrap-row">${plateHtml(profile.plate)} ${statusChip('approved')}<span class="chip">${escapeHtml(profile.province)}</span></div>`;
+
+      const [cur, hist] = await Promise.all([
+        api(`/api/trip/drivers/${profile.id}/current`).catch(() => null),
+        api('/api/trip/driver/trips', { headers: H() }).catch(() => null),
+      ]);
+      renderLive(cur);
+      if (hist) renderHistory(hist);
     }
 
+    function renderLive(trip) {
+      if (!trip) { $('#live').innerHTML = ''; return; }
+      if (qrModal && (trip.status === 'ready' || trip.status === 'active')) { qrModal.close(); qrModal = null; }
+      if (trip.id !== lastTripId || trip.status !== lastStatus) {
+        if (trip.id !== lastTripId && trip.status === 'ready') toast('Passenger connected');
+        if (lastStatus === 'active' && trip.status === 'ended') toast(`Ride ended · collect ${rs(trip.fareRs)}`);
+        lastTripId = trip.id; lastStatus = trip.status;
+      }
+      const label = { ready: 'Passenger connected · waiting to start', active: 'Meter running', ended: 'Ride ended · collect this fare', cancelled: 'Ride cancelled' }[trip.status];
+      $('#live').innerHTML = `
+        <section class="meter">
+          <div class="meter-top"><span class="meter-label">${label}</span><span class="status-pill ${trip.status === 'active' ? 'live' : trip.status === 'ready' ? 'ready' : ''}">${trip.status === 'active' ? '<i class="dot pulse"></i>Live' : trip.status}</span></div>
+          <div class="meter-glass"><div class="lcd"><span class="cur">RS</span><span class="val" data-ghost="8,888">${Number(trip.fareRs || 0).toLocaleString('en-LK')}</span></div></div>
+          <div class="meter-stats">
+            <div><span>Distance</span><b>${trip.distanceKm.toFixed(2)}</b></div>
+            <div><span>Estimate</span><b>${trip.estimate ? Number(trip.estimate.fareRs).toLocaleString('en-LK') : '-'}</b></div>
+            <div><span>To</span><b style="font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(trip.destination?.name || 'Meter only')}</b></div>
+          </div>
+        </section>`;
+    }
+
+    function renderHistory(h) {
+      $('#sEarn').textContent = rs(h.today.earningsRs);
+      $('#sTrips').textContent = h.today.trips;
+      $('#sKm').textContent = `${h.today.km.toFixed(1)} km`;
+      $('#sRate').innerHTML = h.rating.n ? `${h.rating.avg}<span class="small muted"> /5</span>` : '-';
+      $('#histCount').textContent = h.trips.length ? `${h.trips.length} latest` : '';
+      $('#history').innerHTML = h.trips.length
+        ? h.trips.map((t) => `<li>
+            <div class="grow"><b>${escapeHtml(t.destination?.name || 'Meter only')}</b><div class="muted small">${when(t.endedAt || t.createdAt)} · ${km(t.distanceKm)}${t.stars ? ` · ${'★'.repeat(t.stars)}` : ''}</div></div>
+            <div class="hist-fare">${t.status === 'cancelled' ? '<span class="chip">Cancelled</span>' : rs(t.fareRs)}</div></li>`).join('')
+        : `<li class="empty" style="display:block">${icon.receipt}<div>Your finished rides will show here.</div></li>`;
+    }
+
+    $('#newRide').onclick = async () => {
+      try {
+        const r = await api('/api/driver/ride-codes', { method: 'POST', headers: H() });
+        const total = (new Date(r.expiresAt) - Date.now()) / 1000;
+        qrModal = modal(`
+          <div class="card-head"><div><span class="eyebrow">Show to passenger</span><h2>Scan to start a fair ride</h2></div><button class="icon-btn" data-close aria-label="Close">${icon.close}</button></div>
+          <div class="qr-wrap">
+            <img id="qrImg" src="${r.qr}" alt="Ride QR code" />
+          </div>
+          <div class="meter-bar" style="width:min(78vw,300px);margin:18px auto 0;background:rgba(255,255,255,.1)"><i id="arc" style="width:100%;transition:width .25s linear"></i></div>
+          <div class="big-code">${r.code}</div>
+          <p class="muted small" style="text-align:center;margin:4px 0 0">Passengers without a camera can type this code</p>
+          <p style="text-align:center;margin:14px 0 0"><span class="chip saffron" id="cd"></span></p>`, { onClose: () => { clearInterval(timer); qrModal = null; } });
+        const timer = setInterval(() => {
+          const left = Math.max(0, (new Date(r.expiresAt) - Date.now()) / 1000);
+          const arc = qrModal && $('#arc', qrModal.el);
+          if (!arc) return clearInterval(timer);
+          arc.style.width = `${(left / total) * 100}%`;
+          $('#cd', qrModal.el).textContent = left > 0 ? `Expires in ${Math.ceil(left)}s` : 'Expired · tap New ride again';
+          if (left <= 0) { $('#qrImg', qrModal.el).style.opacity = '.15'; clearInterval(timer); }
+        }, 250);
+      } catch (e) { toast(e.message, 'err'); }
+    };
+
     function boot() {
-      $('#signup').hidden = !!me;
-      $('#home').hidden = !me;
-      if (me) { poll(); setInterval(poll, 3000); }
+      if (!me) { $('#signup').hidden = false; return; }
+      poll();
+      setInterval(poll, 3000);
     }
     boot();
   </script>

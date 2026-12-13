@@ -2,148 +2,258 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>FairRide LK: your ride</title>
-  <link rel="stylesheet" href="app.css" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f4eee3" />
+  <title>Your ride · FairRide LK</title>
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;600;800&family=Instrument+Sans:wght@400;500;600;700&family=Noto+Sans+Sinhala:wght@400;600;700&family=Noto+Sans+Tamil:wght@400;600;700&family=Unbounded:wght@500;700;800&display=swap" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="assets/app.css" />
+  <style>
+    .ride-grid { display: grid; gap: 16px; grid-template-columns: 1fr; }
+    @media (min-width: 960px) { .ride-grid { grid-template-columns: 430px 1fr; align-items: start; } .ride-side { position: sticky; top: 90px; } .ride-grid .map { height: calc(100dvh - 140px); } }
+    .driver-card { display: flex; gap: 14px; align-items: center; }
+    .driver-card h2 { font-size: 1.05rem; }
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .toggle { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+    .toggle input { appearance: none; width: 46px; height: 28px; border-radius: 99px; background: var(--line-2); position: relative; cursor: pointer; transition: background .2s; flex: none; }
+    .toggle input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .2s var(--ease); box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+    .toggle input:checked { background: var(--leaf); }
+    .toggle input:checked::after { transform: translateX(18px); }
+    .sticky-cta { position: sticky; bottom: 0; z-index: 20; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--paper) 30%); }
+    .sos-btn { --bg: var(--maroon); --fg: #fff; }
+    .call { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 16px; border: 1.5px solid var(--line-2); text-decoration: none; }
+    .call b { display: block; font-size: 1.05rem; }
+    .call .n { margin-left: auto; font-family: var(--f-mono); font-weight: 800; font-size: 1.4rem; color: var(--maroon); }
+    .call svg { width: 24px; height: 24px; color: var(--maroon); }
+  </style>
 </head>
 <body>
-  <header><a href="/">FairRide LK</a><small id="status">Connecting...</small></header>
-  <main>
-    <p class="error" id="err" hidden></p>
-    <div class="card" id="driver"></div>
-    <div class="card">
-      <div class="muted" id="dest"></div>
-      <div class="big" id="fare">-</div>
-      <div class="stats">
-        <div><div class="muted">Distance</div><b id="dist">0.00 km</b></div>
-        <div><div class="muted">Estimate</div><b id="est">-</b></div>
+  <div class="stripe"></div>
+  <header class="topbar">
+    <div id="brand"></div>
+    <div class="topbar-right" id="langBox"></div>
+  </header>
+
+  <main class="wrap">
+    <div id="error" hidden class="card narrow" style="margin:40px auto;text-align:center"></div>
+
+    <div class="ride-grid" id="ride" hidden>
+      <div class="ride-side stack reveal">
+        <!-- the meter -->
+        <section class="meter" aria-live="polite">
+          <div class="meter-top">
+            <span class="meter-label" id="fareLabel" data-i18n="fareSoFar"></span>
+            <span class="status-pill" id="status"></span>
+          </div>
+          <div class="meter-glass">
+            <div class="lcd"><span class="cur">RS</span><span class="val" id="fare" data-ghost="8,888">0</span></div>
+          </div>
+          <div class="meter-stats">
+            <div><span data-i18n="distance"></span><b id="dist">0.00</b></div>
+            <div><span data-i18n="time"></span><b id="time">0:00</b></div>
+            <div><span data-i18n="estimate"></span><b id="est">-</b></div>
+          </div>
+          <div class="meter-bar" id="bar"><i></i></div>
+          <div class="meter-foot"><span id="dest"></span><span id="rate" class="num"></span></div>
+        </section>
+
+        <!-- driver -->
+        <section class="card">
+          <div class="driver-card" id="driver"></div>
+          <p class="muted small" style="margin:12px 0 0" data-i18n="checkMatch"></p>
+        </section>
+
+        <section class="card flat">
+          <label class="toggle"><input type="checkbox" id="sim" /><span><b data-i18n="demo"></b><br /><span class="muted small" data-i18n="demoSub"></span></span></label>
+          <p class="small muted mono" id="gps" style="margin:10px 0 0"></p>
+        </section>
+
+        <div class="actions">
+          <button class="btn ghost" id="share"><span id="shareIcon"></span><span data-i18n="share"></span></button>
+          <button class="btn sos-btn" id="sos"><span id="sosIcon"></span><span data-i18n="sos"></span></button>
+        </div>
+
+        <div class="sticky-cta">
+          <button class="btn saffron lg block" id="start"><span id="playIcon"></span><span data-i18n="start"></span></button>
+          <button class="btn lg block" id="end" hidden><span id="stopIcon"></span><span data-i18n="end"></span></button>
+        </div>
       </div>
-      <p class="muted" id="rate"></p>
-    </div>
-    <div class="card" id="controls">
-      <button id="start" style="width:100%">Start trip</button>
-      <button id="end" class="danger" style="width:100%" hidden>End trip</button>
-      <label><input type="checkbox" id="sim" style="width:auto" /> Demo mode: simulate driving (for testing indoors)</label>
-      <p class="muted" id="gps"></p>
-    </div>
-    <div class="card row">
-      <button class="secondary" id="share">Share trip</button>
-      <a class="btn danger" id="sos" href="tel:119">SOS 119</a>
+      <div id="map" class="map"></div>
     </div>
   </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script type="module">
-    import { api, $, rs, km, store, driverCard, rateLine } from './common.js';
+    import { $, api, store, icon, rs, fmtRs, km, dur, t, toast, modal, copyText, brandHtml, langSwitchHtml, bindLangSwitch, plateHtml, initials, statusChip, makeMap, pinIcon, tukIcon, escapeHtml } from './assets/common.js';
+
+    $('#brand').innerHTML = brandHtml();
+    $('#langBox').innerHTML = langSwitchHtml();
+    for (const [id, ic] of [['shareIcon', 'share'], ['sosIcon', 'sos'], ['playIcon', 'play'], ['stopIcon', 'stop']]) $('#' + id).outerHTML = icon[ic];
 
     const code = new URLSearchParams(location.search).get('c');
     let session = code && store.get(`trip:${code}`);
-    let trip = null, buffer = [], watchId = null, simTimer = null, last = null;
+    let trip = null, buffer = [], watchId = null, simTimer = null, last = null, map = null, tuk = null, line = null, lastFare = null;
 
-    const showErr = (m) => { $('#err').hidden = false; $('#err').textContent = m; };
+    function showError(title, msg) {
+      $('#error').hidden = false;
+      $('#error').innerHTML = `<div style="font-size:42px">🛺</div><h2 style="margin:8px 0">${escapeHtml(title)}</h2><p class="muted">${escapeHtml(msg)}</p><a class="btn saffron block" href="/">${t('newRide')}</a>`;
+    }
 
     async function connect() {
-      if (!code) return showErr('No ride code. Scan the QR on the driver\'s phone.');
-      if (!session) {
-        const plan = store.get('plan') || {};
-        try {
+      if (!code) return showError(t('scanNext'), t('scanNextSub'));
+      try {
+        if (!session) {
+          const plan = store.get('plan') || {};
           const r = await api('/api/trip/trips', { method: 'POST', body: { code, destination: plan.destination, estimateKm: plan.estimateKm } });
           session = { id: r.trip.id, key: r.passengerKey, share: r.shareToken };
           store.set(`trip:${code}`, session);
           store.set(`key:${session.id}`, session.key);
+          store.set(`share:${session.id}`, session.share);
           store.del('plan');
           trip = r.trip;
-        } catch (e) {
-          return showErr(`${e.message}. Ask the driver to tap New ride for a fresh code.`);
+          toast(`${t('verified')}: ${trip.driver.name}`);
+        } else {
+          trip = await api(`/api/trip/trips/${session.id}`);
         }
-      } else {
-        trip = await api(`/api/trip/trips/${session.id}`);
+      } catch (e) {
+        return showError('Could not connect', e.status === 410 ? t('codeBad') : e.message);
       }
+      if (trip.status === 'ended' || trip.status === 'cancelled') return location.replace(`receipt.html?id=${trip.id}`);
+      $('#ride').hidden = false;
+      map = makeMap($('#map'));
+      if (map && trip.destination) L.marker([trip.destination.lat, trip.destination.lng], { icon: pinIcon() }).addTo(map);
       render();
-      if (trip.status === 'active') startSending();
-      if (trip.status === 'ended' || trip.status === 'cancelled') location.replace(`receipt.html?id=${trip.id}`);
+      if (trip.status === 'active') { loadPath(); startSending(); }
       setInterval(refresh, 3000);
+      setInterval(renderTime, 1000);
     }
 
     function render() {
-      $('#status').textContent = { ready: 'Ready to start', active: 'Meter running', ended: 'Ended', cancelled: 'Cancelled' }[trip.status];
-      $('#driver').innerHTML = driverCard(trip.driver) + '<p class="muted">Check the face and plate match before you start.</p>';
-      $('#fare').textContent = rs(trip.fareRs);
-      $('#dist').textContent = km(trip.distanceKm);
-      $('#est').textContent = trip.estimate ? `${rs(trip.estimate.fareRs)} (${trip.estimate.km} km)` : 'No destination';
-      $('#dest').textContent = trip.destination ? `To ${trip.destination.name}` : 'Meter only';
-      $('#rate').textContent = `${rateLine(trip.rate)}, effective ${String(trip.rate.effectiveFrom).slice(0, 10)}`;
+      const st = { ready: ['ready', 'ready'], active: ['live', 'live'], ended: ['', 'ended'], cancelled: ['', 'cancelled'] }[trip.status];
+      $('#status').className = `status-pill ${st[0]}`;
+      $('#status').innerHTML = `${trip.status === 'active' ? '<i class="dot pulse"></i>' : ''}${t(st[1])}`;
+      const f = $('#fare');
+      const val = fmtRs(trip.fareRs);
+      if (val !== lastFare) { f.textContent = val; f.classList.remove('tick'); void f.offsetWidth; f.classList.add('tick'); lastFare = val; }
+      $('#dist').textContent = trip.distanceKm.toFixed(2);
+      $('#est').textContent = trip.estimate ? fmtRs(trip.estimate.fareRs) : '-';
+      $('#dest').textContent = trip.destination ? `→ ${trip.destination.name}` : t('meterOnly');
+      $('#rate').textContent = `${trip.rate.firstKmRs} + ${trip.rate.perKmRs}/km`;
+      const pct = trip.estimate?.fareRs ? Math.min(100, (trip.fareRs / trip.estimate.fareRs) * 100) : 0;
+      $('#bar i').style.width = `${pct}%`;
+      $('#bar').classList.toggle('over', trip.estimate && trip.fareRs > trip.estimate.fareRs * 1.1);
+      const d = trip.driver;
+      $('#driver').innerHTML = `<div class="avatar lg">${escapeHtml(initials(d.name))}</div>
+        <div class="grow"><h2>${escapeHtml(d.name)}</h2><div style="margin:6px 0">${plateHtml(d.plate)}</div>${statusChip(d.status)}</div>`;
       $('#start').hidden = trip.status !== 'ready';
       $('#end').hidden = trip.status !== 'active';
+      if (tuk || (map && trip.last)) moveTuk();
+      renderTime();
+    }
+    function renderTime() {
+      if (!trip?.startedAt) return;
+      $('#time').textContent = dur((trip.endedAt ? new Date(trip.endedAt) : Date.now()) - new Date(trip.startedAt));
+    }
+
+    function moveTuk() {
+      if (!map || !trip.last) return;
+      const ll = [trip.last.lat, trip.last.lng];
+      if (!tuk) { tuk = L.marker(ll, { icon: tukIcon() }).addTo(map); map.setView(ll, 16); }
+      tuk.setLatLng(ll);
+      if (!line) line = L.polyline([], { color: '#15130f', weight: 5, opacity: 0.85 }).addTo(map);
+      line.addLatLng(ll);
+      if (!map.getBounds().pad(-0.2).contains(ll)) map.panTo(ll);
+    }
+    async function loadPath() {
+      if (!map) return;
+      const { path } = await api(`/api/trip/trips/${session.id}/path`, { headers: { 'x-trip-key': session.key } }).catch(() => ({ path: [] }));
+      if (path.length) { line = L.polyline(path, { color: '#15130f', weight: 5, opacity: 0.85 }).addTo(map); map.fitBounds(line.getBounds(), { padding: [40, 40] }); }
     }
 
     async function refresh() {
-      if (!session) return;
       if (buffer.length && trip.status === 'active') return flush();
-      trip = await api(`/api/trip/trips/${session.id}`).catch(() => trip);
-      render();
+      try { trip = await api(`/api/trip/trips/${session.id}`); render(); } catch {}
     }
-
     async function flush() {
       const points = buffer.splice(0);
       try {
         trip = await api(`/api/trip/trips/${session.id}/points`, { method: 'POST', body: { points }, headers: { 'x-trip-key': session.key } });
         render();
-      } catch (e) { buffer.unshift(...points); }
+      } catch { buffer.unshift(...points); }
     }
-
     function addPoint(lat, lng, acc) {
       last = { lat, lng };
       buffer.push({ lat, lng, acc, ts: Date.now() });
-      $('#gps').textContent = `GPS: ${lat.toFixed(5)}, ${lng.toFixed(5)} (±${Math.round(acc)} m)`;
+      $('#gps').textContent = `GPS ${lat.toFixed(5)}, ${lng.toFixed(5)} · ±${Math.round(acc)} m`;
     }
 
     function startSending() {
       stopSending();
       if ($('#sim').checked) {
-        // Pretend to drive ~43 km/h towards the destination (or north if none).
-        let p = last || { lat: 6.9271, lng: 79.8612 };
+        let p = last || trip.last || (map ? (({ lat, lng }) => ({ lat, lng }))(map.getCenter()) : { lat: 6.9271, lng: 79.8612 });
         const target = trip.destination || { lat: p.lat + 1, lng: p.lng };
-        const total = Math.hypot(target.lat - p.lat, target.lng - p.lng) || 1;
-        const step = 12 / 111000; // ~12 m per second, about 43 km/h
+        const step = 12 / 111000; // about 43 km/h
         simTimer = setInterval(() => {
-          p = { lat: p.lat + ((target.lat - p.lat) / total) * step, lng: p.lng + ((target.lng - p.lng) / total) * step };
-          addPoint(p.lat, p.lng, 5);
+          const dLat = target.lat - p.lat, dLng = target.lng - p.lng, total = Math.hypot(dLat, dLng);
+          if (total < step) return;
+          const wobble = (Math.random() - 0.5) * step * 0.3;
+          p = { lat: p.lat + (dLat / total) * step + wobble, lng: p.lng + (dLng / total) * step - wobble };
+          addPoint(p.lat, p.lng, 4 + Math.random() * 4);
         }, 1000);
       } else if (navigator.geolocation) {
         watchId = navigator.geolocation.watchPosition(
           (pos) => addPoint(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy),
-          (err) => showErr(`GPS: ${err.message}. On phones GPS needs HTTPS, or use Demo mode.`),
-          { enableHighAccuracy: true, maximumAge: 0 },
+          () => toast(t('gpsNeedsHttps'), 'err'),
+          { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 },
         );
       }
     }
     function stopSending() {
       if (watchId != null) navigator.geolocation.clearWatch(watchId);
-      clearInterval(simTimer);
-      watchId = null; simTimer = null;
+      clearInterval(simTimer); watchId = null; simTimer = null;
     }
     $('#sim').onchange = () => trip?.status === 'active' && startSending();
 
     $('#start').onclick = async () => {
-      trip = await api(`/api/trip/trips/${session.id}/start`, { method: 'POST', headers: { 'x-trip-key': session.key } });
-      render();
-      startSending();
+      try {
+        trip = await api(`/api/trip/trips/${session.id}/start`, { method: 'POST', headers: { 'x-trip-key': session.key } });
+        render(); startSending();
+      } catch (e) { toast(e.message, 'err'); }
     };
-    $('#end').onclick = async () => {
-      stopSending();
-      await flush();
-      trip = await api(`/api/trip/trips/${session.id}/end`, { method: 'POST', headers: { 'x-trip-key': session.key } });
-      location.href = `receipt.html?id=${trip.id}`;
+    $('#end').onclick = () => {
+      const m = modal(`<h2>${t('endConfirm')}</h2><p class="muted">${t('endConfirmSub')}</p>
+        <div class="meter" style="margin:14px 0;padding:16px"><div class="lcd"><span class="cur">RS</span><span class="val" style="font-size:2.6rem">${fmtRs(trip.fareRs)}</span></div></div>
+        <div class="grid-2"><button class="btn ghost" data-close>${t('cancel')}</button><button class="btn saffron" id="confirmEnd">${t('end')}</button></div>`);
+      $('#confirmEnd', m.el).onclick = async () => {
+        stopSending(); await flush();
+        trip = await api(`/api/trip/trips/${session.id}/end`, { method: 'POST', headers: { 'x-trip-key': session.key } });
+        location.href = `receipt.html?id=${trip.id}`;
+      };
     };
 
     const shareUrl = () => `${location.origin}/track.html?s=${session.share}`;
-    $('#share').onclick = async () => {
+    async function shareTrip() {
       const url = shareUrl();
-      if (navigator.share) return navigator.share({ title: 'My tuk-tuk ride', text: `I'm in tuk-tuk ${trip.driver.plate}. Follow my ride:`, url }).catch(() => {});
-      await navigator.clipboard?.writeText(url);
-      alert(`Link copied: ${url}`);
+      if (navigator.share) { try { await navigator.share({ title: t('liveTrip'), text: `${trip.driver.name} · ${trip.driver.plate}`, url }); return; } catch {} }
+      if (await copyText(url)) toast(t('copied')); else prompt('Copy this link', url);
+    }
+    $('#share').onclick = shareTrip;
+    $('#sos').onclick = () => {
+      copyText(shareUrl());
+      const m = modal(`<div class="card-head"><h2 style="color:var(--maroon)">${t('sosTitle')}</h2><button class="icon-btn" data-close aria-label="Close">${icon.close}</button></div>
+        <p class="muted small" style="margin-top:0">${t('sosSub')}</p>
+        <div class="stack">
+          <a class="call" href="tel:119">${icon.phone}<span><b>${t('police')}</b><span class="muted small">Sri Lanka Police</span></span><span class="n">119</span></a>
+          <a class="call" href="tel:1990">${icon.phone}<span><b>${t('ambulance')}</b><span class="muted small">1990 Suwa Seriya</span></span><span class="n">1990</span></a>
+          <button class="btn ghost block" id="sosShare">${icon.share}${t('shareLive')}</button>
+        </div>
+        <p class="small" style="margin:14px 0 0">${t('driver')}: <b>${escapeHtml(trip.driver.name)}</b> · <span class="mono">${escapeHtml(trip.driver.plate)}</span></p>`);
+      $('#sosShare', m.el).onclick = shareTrip;
     };
-    $('#sos').addEventListener('click', () => navigator.clipboard?.writeText(shareUrl()).catch(() => {}));
 
+    bindLangSwitch(() => trip && render());
     connect();
   </script>
 </body>

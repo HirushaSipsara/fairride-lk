@@ -33,6 +33,7 @@ services:
       DATABASE_URL: postgres://fairride:${POSTGRES_PASSWORD:-fairride}@postgres:5432/trip_db
       DRIVER_API_URL: http://driver-api:3001
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:-change-me-internal}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-change-me-admin}
     depends_on:
       postgres: { condition: service_healthy }
       driver-api: { condition: service_healthy }

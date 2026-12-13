@@ -3,65 +3,279 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>FairRide LK: fare authority</title>
-  <link rel="stylesheet" href="app.css" />
-  <style>main { max-width: 900px; }</style>
+  <meta name="theme-color" content="#15130f" />
+  <title>Fare authority console · FairRide LK</title>
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;600;800&family=Instrument+Sans:wght@400;500;600;700&family=Unbounded:wght@500;700;800&display=swap" />
+  <link rel="stylesheet" href="assets/app.css" />
+  <style>
+    .shell { display: grid; grid-template-columns: 250px 1fr; min-height: calc(100dvh - 6px); }
+    .side { background: var(--ink); color: var(--paper); padding: 20px 14px; position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 22px; }
+    .side .brand-name b { color: var(--saffron); }
+    .nav { display: grid; gap: 4px; }
+    .nav a { display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 12px; text-decoration: none; color: #cfc6b5; font-weight: 600; }
+    .nav a svg { width: 20px; height: 20px; }
+    .nav a:hover { background: var(--ink-3); color: #fff; }
+    .nav a.on { background: var(--saffron); color: var(--ink); }
+    .nav .count { margin-left: auto; font: 700 .72rem var(--f-mono); background: var(--maroon); color: #fff; padding: 2px 8px; border-radius: 99px; }
+    .side-foot { margin-top: auto; font-size: .8rem; color: #8f8676; }
+    .content { padding: clamp(18px, 3vw, 36px); min-width: 0; }
+    .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 22px; }
+    .page-head h1 { font-size: clamp(1.6rem, 3.5vw, 2.3rem); }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tabs button { border: 1.5px solid var(--line-2); background: var(--card); padding: 8px 14px; border-radius: 99px; font: 600 .86rem var(--f-text); cursor: pointer; color: inherit; }
+    .tabs button.on { background: var(--ink); color: var(--saffron); border-color: var(--ink); }
+    .preview { background: var(--ink); color: var(--paper); border-radius: var(--r-lg); padding: 20px; }
+    .preview .muted { color: #b7ad9b; }
+    .preview table { width: 100%; border-collapse: collapse; font-family: var(--f-mono); }
+    .preview td { padding: 8px 0; border-bottom: 1px dashed rgba(255,255,255,.14); }
+    .preview td:last-child { text-align: right; color: var(--saffron); font-weight: 800; }
+    .fb { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: start; }
+    .fb .stars-txt { color: var(--saffron); letter-spacing: 2px; font-size: 1.05rem; white-space: nowrap; }
+    .fb.low .stars-txt { color: var(--maroon); }
+    .login { min-height: 100dvh; display: grid; place-items: center; padding: 20px; background: radial-gradient(800px 400px at 50% 0%, rgba(255,176,0,.25), transparent 70%); }
+    .login .card { width: 100%; max-width: 420px; }
+    @media (max-width: 900px) {
+      .content .grid-2 { grid-template-columns: 1fr; }
+      .fb { grid-template-columns: 1fr; gap: 4px; }
+      .shell { grid-template-columns: 1fr; }
+      .side { position: sticky; top: 0; z-index: 40; height: auto; flex-direction: row; align-items: center; padding: 10px 12px; gap: 10px; overflow-x: auto; }
+      .side .brand-tag, .side-foot { display: none; }
+      .nav { display: flex; gap: 4px; }
+      .nav a { padding: 9px 11px; white-space: nowrap; }
+      .nav a span.lbl { display: none; }
+      .nav a.on span.lbl { display: inline; }
+    }
+  </style>
 </head>
 <body>
-  <header><a href="/">FairRide LK</a><small>Fare authority console</small></header>
-  <main>
-    <p class="error" id="err" hidden></p>
-    <div class="card" id="login">
-      <label>Admin token</label>
-      <div class="row"><input id="token" type="password" /><button id="signin" style="flex:0">Sign in</button></div>
-    </div>
-    <div id="panel" hidden>
-      <div class="card">
-        <h2>Official fare rates</h2>
-        <table id="rates"></table>
-        <div class="row" style="margin-top:10px">
-          <input id="rProvince" placeholder="Province" value="Western" />
-          <input id="rFirst" type="number" placeholder="First km (Rs)" />
-          <input id="rPer" type="number" placeholder="Each extra km (Rs)" />
-          <button id="saveRate" style="flex:0">Save</button>
+  <div class="stripe"></div>
+
+  <div class="login" id="login" hidden>
+    <form class="card reveal" id="loginForm">
+      <div id="loginBrand" style="margin-bottom:18px"></div>
+      <span class="eyebrow">Restricted</span>
+      <h1 style="font-size:1.7rem;margin:6px 0 6px">Fare authority console</h1>
+      <p class="muted" style="margin:0 0 16px">Approve drivers, set official rates and read passenger feedback.</p>
+      <label class="field"><span>Admin access token</span><input class="input" id="token" type="password" required autocomplete="current-password" /></label>
+      <button class="btn saffron lg block" style="margin-top:16px">Sign in</button>
+    </form>
+  </div>
+
+  <div class="shell" id="shell" hidden>
+    <aside class="side">
+      <div id="sideBrand"></div>
+      <nav class="nav" id="nav">
+        <a href="#overview" data-p="overview"><span data-ic="chart"></span><span class="lbl">Overview</span></a>
+        <a href="#drivers" data-p="drivers"><span data-ic="users"></span><span class="lbl">Drivers</span><span class="count" id="pendingCount" hidden></span></a>
+        <a href="#rates" data-p="rates"><span data-ic="sliders"></span><span class="lbl">Fare rates</span></a>
+        <a href="#feedback" data-p="feedback"><span data-ic="chat"></span><span class="lbl">Feedback</span></a>
+      </nav>
+      <div class="side-foot">
+        <a href="stats.html" style="color:#cfc6b5">Public open data →</a><br />
+        <button class="link" id="signout" style="margin-top:8px;color:#cfc6b5">Sign out</button>
+      </div>
+    </aside>
+
+    <main class="content">
+      <!-- overview -->
+      <section data-page="overview" class="reveal">
+        <div class="page-head"><div><span class="eyebrow" id="today"></span><h1>Overview</h1></div><span class="chip leaf"><i class="dot pulse"></i>Live</span></div>
+        <div class="grid-4" id="kpis"></div>
+        <div class="grid-2" style="margin-top:14px;align-items:start">
+          <div class="card"><div class="card-head"><h2>Waiting for approval</h2><a class="small" href="#drivers">All drivers →</a></div><ul class="list" id="ovPending"></ul></div>
+          <div class="card"><div class="card-head"><h2>Needs attention</h2><a class="small" href="#feedback">All feedback →</a></div><ul class="list" id="ovFeedback"></ul></div>
         </div>
-      </div>
-      <div class="card">
-        <h2>Drivers</h2>
-        <table id="drivers"></table>
-      </div>
-    </div>
-  </main>
+      </section>
+
+      <!-- drivers -->
+      <section data-page="drivers" hidden class="reveal">
+        <div class="page-head">
+          <div><span class="eyebrow">Registry</span><h1>Drivers</h1></div>
+          <div class="input-icon" style="min-width:min(320px,100%)"><span data-ic="search"></span><input class="input" id="dq" placeholder="Search name, plate or phone" /></div>
+        </div>
+        <div class="tabs" id="dTabs" style="margin-bottom:14px">
+          <button data-f="all" class="on">All</button><button data-f="pending">Pending</button><button data-f="approved">Approved</button><button data-f="suspended">Suspended</button>
+        </div>
+        <div class="card"><div class="table-wrap"><table class="table responsive"><thead><tr><th>Driver</th><th>Plate</th><th>Phone</th><th>Province</th><th>Status</th><th>Joined</th><th></th></tr></thead><tbody id="dBody"></tbody></table></div></div>
+      </section>
+
+      <!-- rates -->
+      <section data-page="rates" hidden class="reveal">
+        <div class="page-head"><div><span class="eyebrow">Official tariff</span><h1>Fare rates</h1></div></div>
+        <div class="grid-2" style="align-items:start">
+          <div class="stack">
+            <div class="card"><div class="table-wrap"><table class="table"><thead><tr><th>Province</th><th>First km</th><th>Each extra km</th><th>Effective</th></tr></thead><tbody id="rBody"></tbody></table></div></div>
+            <form class="card" id="rateForm">
+              <h2 style="margin-bottom:12px">Change a rate</h2>
+              <label class="field"><span>Province</span><select class="input" id="rProv"><option>Western</option><option>Central</option><option>Southern</option><option>Northern</option><option>Eastern</option><option>North Western</option><option>North Central</option><option>Uva</option><option>Sabaragamuwa</option></select></label>
+              <div class="grid-2" style="margin-top:12px">
+                <label class="field"><span>First km (Rs.)</span><input class="input num" id="rFirst" type="number" min="1" required /></label>
+                <label class="field" style="margin:0"><span>Each extra km (Rs.)</span><input class="input num" id="rPer" type="number" min="1" required /></label>
+              </div>
+              <button class="btn saffron block" style="margin-top:16px">Publish new rate</button>
+              <p class="muted small" style="margin:10px 0 0">Applies to rides connected from now on. Every change is written to the audit log.</p>
+            </form>
+          </div>
+          <div class="preview">
+            <span class="eyebrow" style="color:#b7ad9b">Passenger pays</span>
+            <h2 style="margin:4px 0 12px">Fare preview</h2>
+            <table id="preview"></table>
+          </div>
+        </div>
+      </section>
+
+      <!-- feedback -->
+      <section data-page="feedback" hidden class="reveal">
+        <div class="page-head"><div><span class="eyebrow">Passenger voice</span><h1>Feedback</h1></div><span class="chip" id="fbSummary"></span></div>
+        <div class="card"><ul class="list" id="fbList"></ul></div>
+      </section>
+    </main>
+  </div>
+
   <script type="module">
-    import { api, $, rs, store, escapeHtml } from './common.js';
+    import { $, $$, api, icon, rs, km, when, dateOnly, toast, modal, brandHtml, plateHtml, initials, statusChip, escapeHtml } from './assets/common.js';
+
+    $('#loginBrand').innerHTML = brandHtml('Fare authority');
+    $('#sideBrand').innerHTML = brandHtml('Fare authority');
+    $$('[data-ic]').forEach((el) => (el.outerHTML = icon[el.dataset.ic]));
+    $('#today').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
     let token = sessionStorage.getItem('adminToken');
-    const h = () => ({ 'x-admin-token': token });
-    const showErr = (m) => { $('#err').hidden = !m; $('#err').textContent = m || ''; };
+    let drivers = [], rates = [], stats = null, filter = 'all';
+    const H = () => ({ 'x-admin-token': token });
+
+    $('#loginForm').onsubmit = async (e) => { e.preventDefault(); token = $('#token').value; sessionStorage.setItem('adminToken', token); start(); };
+    $('#signout').onclick = () => { sessionStorage.removeItem('adminToken'); location.reload(); };
 
     async function load() {
-      try {
-        const [rates, drivers] = await Promise.all([api('/api/driver/rates'), api('/api/driver/admin/drivers', { headers: h() })]);
-        $('#login').hidden = true; $('#panel').hidden = false; showErr('');
-        $('#rates').innerHTML = '<tr><th>Province</th><th>First km</th><th>Each extra km</th><th>Effective from</th></tr>' +
-          rates.map((r) => `<tr><td>${escapeHtml(r.province)}</td><td>${rs(r.firstKmRs)}</td><td>${rs(r.perKmRs)}</td><td>${String(r.effectiveFrom).slice(0, 10)}</td></tr>`).join('');
-        $('#drivers').innerHTML = '<tr><th>Name</th><th>Plate</th><th>Phone</th><th>Province</th><th>Status</th><th></th></tr>' +
-          drivers.map((d) => `<tr><td>${escapeHtml(d.name)}</td><td>${escapeHtml(d.plate)}</td><td>${escapeHtml(d.phone)}</td><td>${escapeHtml(d.province)}</td><td>${d.status}</td>
-            <td>${d.status !== 'approved' ? `<button data-id="${d.id}" data-s="approved">Approve</button>` : ''}
-                ${d.status !== 'suspended' ? `<button class="danger" data-id="${d.id}" data-s="suspended">Suspend</button>` : ''}</td></tr>`).join('');
-        document.querySelectorAll('#drivers button').forEach((b) => b.onclick = async () => {
-          await api(`/api/driver/admin/drivers/${b.dataset.id}/status`, { method: 'POST', body: { status: b.dataset.s }, headers: h() });
-          load();
-        });
-      } catch (e) { showErr(e.message); $('#login').hidden = false; }
+      [drivers, rates, stats] = await Promise.all([
+        api('/api/driver/admin/drivers', { headers: H() }),
+        api('/api/driver/rates'),
+        api('/api/trip/admin/stats', { headers: H() }),
+      ]);
+      render();
     }
-    $('#signin').onclick = () => { token = $('#token').value; sessionStorage.setItem('adminToken', token); load(); };
-    $('#saveRate').onclick = async () => {
-      try {
-        await api(`/api/driver/admin/rates/${encodeURIComponent($('#rProvince').value)}`, { method: 'PUT', body: { firstKmRs: $('#rFirst').value, perKmRs: $('#rPer').value }, headers: h() });
-        load();
-      } catch (e) { showErr(e.message); }
+
+    function render() {
+      const pending = drivers.filter((d) => d.status === 'pending');
+      $('#pendingCount').hidden = !pending.length;
+      $('#pendingCount').textContent = pending.length;
+
+      const k = [
+        ['accent', 'Rides today', stats.endedToday],
+        ['', 'On the road now', stats.activeNow],
+        ['', 'Average fare', rs(stats.avgFareRs)],
+        ['', 'Passenger rating', stats.rating.n ? `${stats.rating.avg}/5` : '-'],
+        ['', 'Approved drivers', drivers.filter((d) => d.status === 'approved').length],
+        ['', 'Total rides', stats.endedTotal],
+        ['', 'Distance metered', `${stats.totalKm.toFixed(1)} km`],
+        ['', 'Fare vs estimate', stats.estimateAccuracy.n ? `±${stats.estimateAccuracy.avg_gap_pct}%` : '-'],
+      ];
+      $('#kpis').innerHTML = k.map(([c, l, v]) => `<div class="stat ${c}"><div class="k">${l}</div><div class="v">${v}</div></div>`).join('');
+
+      $('#ovPending').innerHTML = pending.length
+        ? pending.slice(0, 5).map((d) => `<li><div class="avatar" style="width:40px;height:40px;border-radius:12px;font-size:.9rem">${escapeHtml(initials(d.name))}</div><div class="grow"><b>${escapeHtml(d.name)}</b><div class="muted small">${escapeHtml(d.plate)} · ${escapeHtml(d.province)}</div></div><button class="btn leaf sm" data-act="approved" data-id="${d.id}">Approve</button></li>`).join('')
+        : `<li class="empty" style="display:block">${icon.check}<div>No drivers waiting.</div></li>`;
+      const attention = stats.feedback.filter((f) => f.stars <= 3 || f.comment).slice(0, 4);
+      $('#ovFeedback').innerHTML = attention.length ? attention.map(fbItem).join('') : `<li class="empty" style="display:block">${icon.chat}<div>No complaints. Nice.</div></li>`;
+
+      renderDrivers();
+      $('#rBody').innerHTML = rates.map((r) => `<tr><td><b>${escapeHtml(r.province)}</b></td><td class="num">${rs(r.firstKmRs)}</td><td class="num">${rs(r.perKmRs)}</td><td class="muted small">${dateOnly(r.effectiveFrom)}</td></tr>`).join('');
+      fillRateForm();
+
+      $('#fbSummary').textContent = stats.rating.n ? `${stats.rating.avg} ★ average from ${stats.rating.n} ratings` : 'No ratings yet';
+      $('#fbList').innerHTML = stats.feedback.length ? stats.feedback.map(fbItem).join('') : `<li class="empty" style="display:block">${icon.chat}<div>No feedback yet.</div></li>`;
+      bindActions();
+    }
+
+    function fbItem(f) {
+      return `<li class="fb ${f.stars <= 2 ? 'low' : ''}" style="display:grid">
+        <span class="stars-txt">${'★'.repeat(f.stars)}<span style="opacity:.2">${'★'.repeat(5 - f.stars)}</span></span>
+        <div><b>${escapeHtml(f.driver.name)}</b> <span class="muted small mono">${escapeHtml(f.driver.plate)}</span>
+          ${f.comment ? `<div style="margin-top:4px">“${escapeHtml(f.comment)}”</div>` : ''}
+          <div class="muted small">${when(f.at)} · ${km(f.distanceKm)} · ${rs(f.fareRs)}</div></div>
+        <span></span></li>`;
+    }
+
+    function renderDrivers() {
+      const q = $('#dq').value.trim().toLowerCase();
+      const list = drivers.filter((d) => (filter === 'all' || d.status === filter) && (!q || `${d.name} ${d.plate} ${d.phone}`.toLowerCase().includes(q)));
+      $('#dBody').innerHTML = list.length ? list.map((d) => `<tr>
+          <td data-wide><div class="row"><div class="avatar" style="width:38px;height:38px;border-radius:11px;font-size:.85rem">${escapeHtml(initials(d.name))}</div><b>${escapeHtml(d.name)}</b></div></td>
+          <td>${plateHtml(d.plate)}</td>
+          <td class="mono small">${escapeHtml(d.phone)}</td>
+          <td>${escapeHtml(d.province)}</td>
+          <td>${statusChip(d.status)}</td>
+          <td class="muted small">${dateOnly(d.createdAt)}</td>
+          <td data-wide style="text-align:right;white-space:nowrap">
+            ${d.status !== 'approved' ? `<button class="btn leaf sm" data-act="approved" data-id="${d.id}">Approve</button>` : ''}
+            ${d.status !== 'suspended' ? `<button class="btn ghost sm" data-act="suspended" data-id="${d.id}">Suspend</button>` : ''}
+          </td></tr>`).join('')
+        : `<tr><td colspan="7"><div class="empty">${icon.users}<div>No drivers match.</div></div></td></tr>`;
+      bindActions();
+    }
+
+    function bindActions() {
+      $$('[data-act]').forEach((b) => (b.onclick = async () => {
+        const d = drivers.find((x) => x.id === b.dataset.id);
+        const go = async () => {
+          await api(`/api/driver/admin/drivers/${b.dataset.id}/status`, { method: 'POST', body: { status: b.dataset.act }, headers: H() });
+          toast(`${d.name} ${b.dataset.act === 'approved' ? 'approved' : 'suspended'}`);
+          load();
+        };
+        if (b.dataset.act !== 'suspended') return go();
+        const m = modal(`<h2>Suspend ${escapeHtml(d.name)}?</h2><p class="muted">They can no longer start rides until approved again.</p><div class="grid-2"><button class="btn ghost" data-close>Cancel</button><button class="btn maroon" id="ok">Suspend</button></div>`);
+        $('#ok', m.el).onclick = () => { m.close(); go(); };
+      }));
+    }
+    $('#dq').oninput = renderDrivers;
+    $$('#dTabs button').forEach((b) => (b.onclick = () => { filter = b.dataset.f; $$('#dTabs button').forEach((x) => x.classList.toggle('on', x === b)); renderDrivers(); }));
+
+    function fillRateForm() {
+      const r = rates.find((x) => x.province === $('#rProv').value) || rates.find((x) => x.province === 'Western');
+      if (document.activeElement?.closest('#rateForm')) return;
+      $('#rFirst').value = r?.firstKmRs ?? 110;
+      $('#rPer').value = r?.perKmRs ?? 90;
+      preview();
+    }
+    function preview() {
+      const f = Number($('#rFirst').value) || 0, p = Number($('#rPer').value) || 0;
+      $('#preview').innerHTML = [1, 2, 3, 5, 8, 12, 20].map((k) => `<tr><td>${k} km</td><td>${rs(Math.round(f + Math.max(0, k - 1) * p))}</td></tr>`).join('');
+    }
+    $('#rProv').onchange = () => { $('#rFirst').blur(); fillRateForm(); };
+    $('#rFirst').oninput = preview; $('#rPer').oninput = preview;
+    $('#rateForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const prov = $('#rProv').value, f = $('#rFirst').value, p = $('#rPer').value;
+      const m = modal(`<h2>Publish ${escapeHtml(prov)} rate?</h2><p class="muted">${rs(f)} first km, ${rs(p)} each extra km, effective today.</p><div class="grid-2"><button class="btn ghost" data-close>Cancel</button><button class="btn saffron" id="ok">Publish</button></div>`);
+      $('#ok', m.el).onclick = async () => {
+        m.close();
+        try { await api(`/api/driver/admin/rates/${encodeURIComponent(prov)}`, { method: 'PUT', body: { firstKmRs: f, perKmRs: p }, headers: H() }); toast(`${prov} rate published`); document.activeElement?.blur(); load(); }
+        catch (err) { toast(err.message, 'err'); }
+      };
     };
-    if (token) load();
+
+    function route() {
+      const p = (location.hash || '#overview').slice(1);
+      $$('[data-page]').forEach((s) => (s.hidden = s.dataset.page !== p));
+      $$('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.p === p));
+    }
+    addEventListener('hashchange', route);
+
+    async function start() {
+      try {
+        await load();
+        $('#login').hidden = true; $('#shell').hidden = false; route();
+        setInterval(() => load().catch(() => {}), 8000);
+      } catch (e) {
+        $('#login').hidden = false; $('#shell').hidden = true;
+        if (token) toast(e.status === 401 ? 'Wrong admin token' : e.message, 'err');
+        sessionStorage.removeItem('adminToken'); token = null;
+      }
+    }
+    if (token) start(); else $('#login').hidden = false;
   </script>
 </body>
 </html>

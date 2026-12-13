@@ -2,52 +2,115 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>FairRide LK: receipt</title>
-  <link rel="stylesheet" href="app.css" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f4eee3" />
+  <title>Receipt · FairRide LK</title>
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;600;800&family=Instrument+Sans:wght@400;500;600;700&family=Noto+Sans+Sinhala:wght@400;600;700&family=Noto+Sans+Tamil:wght@400;600;700&family=Unbounded:wght@500;700;800&display=swap" />
+  <link rel="stylesheet" href="assets/app.css" />
+  <style>
+    .slip { position: relative; background: var(--card); border-radius: 6px; padding: 26px 22px 30px; box-shadow: var(--shadow); }
+    .slip::before, .slip::after {
+      content: ""; position: absolute; left: 0; right: 0; height: 12px;
+      background: radial-gradient(circle at 8px 0, transparent 7px, var(--card) 7.5px) repeat-x; background-size: 16px 12px;
+    }
+    .slip::before { top: -11px; transform: scaleY(-1); }
+    .slip::after { bottom: -11px; }
+    .slip .head { text-align: center; padding-bottom: 16px; border-bottom: 2px dashed var(--line-2); }
+    .slip .paid { font: 800 clamp(2.6rem, 12vw, 3.4rem)/1 var(--f-mono); letter-spacing: -.05em; margin: 8px 0 4px; }
+    .slip dl { display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; margin: 18px 0; font-size: .94rem; }
+    .slip dt { color: var(--muted); }
+    .slip dd { margin: 0; text-align: right; font-weight: 600; }
+    .slip .calc { font-family: var(--f-mono); font-size: .86rem; background: var(--paper); border-radius: 12px; padding: 12px 14px; }
+    .slip .calc div { display: flex; justify-content: space-between; }
+    .stamp { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 2px solid var(--leaf); color: var(--leaf); border-radius: 8px; font: 800 .74rem var(--f-mono); letter-spacing: .12em; text-transform: uppercase; transform: rotate(-3deg); }
+    .stamp svg { width: 16px; height: 16px; }
+  </style>
 </head>
 <body>
-  <header><a href="/">FairRide LK</a><small>Receipt</small></header>
-  <main>
-    <div class="card" id="receipt">Loading...</div>
-    <div class="card" id="rateBox" hidden>
-      <h2>How was the ride?</h2>
-      <div class="stars row" id="stars"></div>
-      <label for="comment">Anything to report? (optional)</label>
-      <textarea id="comment" rows="3"></textarea>
-      <p><button id="send">Send</button> <span class="muted" id="thanks"></span></p>
+  <div class="stripe"></div>
+  <header class="topbar"><div id="brand"></div><div class="topbar-right" id="langBox"></div></header>
+
+  <main class="wrap narrow stack reveal">
+    <div class="slip" id="slip"><div class="skel" style="height:220px"></div></div>
+
+    <form class="card no-print" id="rateBox" hidden>
+      <h2 data-i18n="howWas"></h2>
+      <div class="stars" id="stars" style="margin:14px 0"></div>
+      <label class="field"><span data-i18n="report"></span><textarea class="input" id="comment" maxlength="1000"></textarea></label>
+      <button class="btn saffron block" style="margin-top:14px" data-i18n="send"></button>
+    </form>
+    <div class="card no-print" id="thanks" hidden><b data-i18n="thanks"></b></div>
+
+    <div class="grid-2 no-print">
+      <a class="btn ghost" href="/" id="newRide"></a>
+      <button class="btn ghost" id="print"></button>
     </div>
-    <p><a class="btn secondary" href="/">New ride</a> <button class="secondary" onclick="print()">Print / save PDF</button></p>
   </main>
+
   <script type="module">
-    import { api, $, rs, km, store, rateLine, escapeHtml } from './common.js';
+    import { $, api, store, icon, rs, km, when, t, toast, brandHtml, langSwitchHtml, bindLangSwitch, plateHtml, escapeHtml } from './assets/common.js';
+    $('#brand').innerHTML = brandHtml();
+    $('#langBox').innerHTML = langSwitchHtml();
+
     const id = new URLSearchParams(location.search).get('id');
     const key = store.get(`key:${id}`);
-    const t = await api(`/api/trip/trips/${id}`);
-    const fmt = (d) => d ? new Date(d).toLocaleString('en-LK') : '-';
-    $('#receipt').innerHTML = `
-      <h1>${t.status === 'cancelled' ? 'Ride cancelled' : 'Fare to pay'}</h1>
-      <div class="big">${rs(t.fareRs ?? 0)}</div>
-      <table>
-        <tr><th>Driver</th><td>${escapeHtml(t.driver.name)} · ${escapeHtml(t.driver.plate)}</td></tr>
-        <tr><th>Distance</th><td>${km(t.distanceKm)}</td></tr>
-        <tr><th>Estimate</th><td>${t.estimate ? `${rs(t.estimate.fareRs)} for ${t.estimate.km} km` : '-'}</td></tr>
-        <tr><th>To</th><td>${escapeHtml(t.destination?.name || '-')}</td></tr>
-        <tr><th>Started</th><td>${fmt(t.startedAt)}</td></tr>
-        <tr><th>Ended</th><td>${fmt(t.endedAt)}</td></tr>
-        <tr><th>Rate</th><td>${rateLine(t.rate)}</td></tr>
-        <tr><th>Receipt no.</th><td class="muted">${t.id}</td></tr>
-      </table>`;
-    if (key && t.status === 'ended') {
-      $('#rateBox').hidden = false;
-      let stars = 5;
-      const draw = () => { $('#stars').innerHTML = ''; for (let i = 1; i <= 5; i++) { const b = document.createElement('button'); b.textContent = '★'; b.className = i <= stars ? 'on' : ''; b.onclick = () => { stars = i; draw(); }; $('#stars').append(b); } };
-      draw();
-      $('#send').onclick = async () => {
-        await api(`/api/trip/trips/${id}/rating`, { method: 'POST', body: { stars, comment: $('#comment').value }, headers: { 'x-trip-key': key } });
-        $('#thanks').textContent = 'Thank you!';
-      };
+    let trip = null, stars = 0;
+
+    function render() {
+      const tr = trip, extra = Math.max(0, tr.distanceKm - 1);
+      $('#newRide').innerHTML = `${icon.plus}${t('newRide')}`;
+      $('#print').innerHTML = `${icon.print}${t('print')}`;
+      $('#slip').innerHTML = `
+        <div class="head">
+          <span class="eyebrow">FairRide LK · ${t('receiptNo')} ${tr.id.slice(0, 8).toUpperCase()}</span>
+          <div class="paid">${tr.status === 'cancelled' ? '—' : rs(tr.fareRs)}</div>
+          <div class="muted">${tr.status === 'cancelled' ? t('rideCancelled') : t('fareToPay')}</div>
+          <div style="margin-top:12px"><span class="stamp">${icon.shield}Official rate</span></div>
+        </div>
+        <dl>
+          <dt>${t('driver')}</dt><dd>${escapeHtml(tr.driver.name)}<div style="margin-top:6px">${plateHtml(tr.driver.plate)}</div></dd>
+          <dt>${t('to')}</dt><dd>${escapeHtml(tr.destination?.name || '-')}</dd>
+          <dt>${t('distance')}</dt><dd class="num">${km(tr.distanceKm)}</dd>
+          <dt>${t('estimate')}</dt><dd class="num">${tr.estimate ? `${rs(tr.estimate.fareRs)} · ${tr.estimate.km} km` : '-'}</dd>
+          <dt>${t('started')}</dt><dd>${when(tr.startedAt)}</dd>
+          <dt>${t('endedAt')}</dt><dd>${when(tr.endedAt)}</dd>
+        </dl>
+        ${tr.status === 'ended' ? `<div class="calc">
+          <div><span>First km</span><span>${rs(tr.rate.firstKmRs)}</span></div>
+          <div><span>${extra.toFixed(2)} km × ${rs(tr.rate.perKmRs)}</span><span>${rs(Math.round(extra * tr.rate.perKmRs))}</span></div>
+          <div style="border-top:1px dashed var(--line-2);margin-top:6px;padding-top:6px;font-weight:800"><span>Total</span><span>${rs(tr.fareRs)}</span></div>
+        </div>
+        <p class="muted small" style="margin:12px 0 0;text-align:center">${escapeHtml(tr.rate.province)} Province rate · ${t('officialRate')}</p>` : ''}`;
     }
+
+    function drawStars() {
+      $('#stars').innerHTML = '';
+      for (let i = 1; i <= 5; i++) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.innerHTML = icon.star; b.className = i <= stars ? 'on' : ''; b.setAttribute('aria-label', `${i} stars`);
+        b.onclick = () => { stars = i; drawStars(); };
+        $('#stars').append(b);
+      }
+    }
+    $('#rateBox').onsubmit = async (e) => {
+      e.preventDefault();
+      if (!stars) return toast('Tap the stars to rate', 'err');
+      try {
+        await api(`/api/trip/trips/${id}/rating`, { method: 'POST', body: { stars, comment: $('#comment').value }, headers: { 'x-trip-key': key } });
+        $('#rateBox').hidden = true; $('#thanks').hidden = false;
+        store.set(`rated:${id}`, true);
+      } catch (err) { toast(err.message, 'err'); }
+    };
+    $('#print').onclick = () => print();
+
+    try {
+      trip = await api(`/api/trip/trips/${id}`);
+      render();
+      if (key && trip.status === 'ended' && !store.get(`rated:${id}`)) { $('#rateBox').hidden = false; drawStars(); }
+    } catch (e) { $('#slip').innerHTML = `<div class="empty">${escapeHtml(e.message)}</div>`; }
+    bindLangSwitch(() => trip && render());
   </script>
 </body>
 </html>

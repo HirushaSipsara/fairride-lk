@@ -15,7 +15,9 @@ cp .env.example .env        # change the tokens
 docker compose up -d --build
 ```
 
-Open http://localhost:8080.
+Open http://localhost:8080 (or the port you set in `WEB_PORT`).
+
+The UI is plain HTML, CSS and JavaScript modules (no build step), mobile-first, in English, Sinhala and Tamil. Sinhala and Tamil text should be reviewed by a native speaker before a pilot.
 
 | Page | URL | Who |
 | --- | --- | --- |
@@ -25,6 +27,7 @@ Open http://localhost:8080.
 | Approve drivers, set rates | `/admin.html` (token = `ADMIN_TOKEN`) | Fare authority |
 | Receipt and rating | `/receipt.html?id=TRIP` | Passenger |
 | Live trip for family | `/track.html?s=TOKEN` | Anyone with the link |
+| Open data dashboard (anonymised) | `/stats.html` | Public |
 
 ### Two-minute demo on one laptop
 

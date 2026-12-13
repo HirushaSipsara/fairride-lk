@@ -2,40 +2,64 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>FairRide LK: live trip</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f4eee3" />
+  <title>Live trip · FairRide LK</title>
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;600;800&family=Instrument+Sans:wght@400;500;600;700&family=Noto+Sans+Sinhala:wght@400;600;700&family=Noto+Sans+Tamil:wght@400;600;700&family=Unbounded:wght@500;700;800&display=swap" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="app.css" />
+  <link rel="stylesheet" href="assets/app.css" />
 </head>
 <body>
-  <header><a href="/">FairRide LK</a><small id="status">Live trip</small></header>
-  <main>
-    <div class="card" id="driver"></div>
-    <div id="map"></div>
-    <div class="card"><div class="muted" id="dest"></div><div class="stats"><div><div class="muted">Distance</div><b id="dist"></b></div><div><div class="muted">Fare so far</div><b id="fare"></b></div></div><p class="muted" id="seen"></p></div>
-  </main>
+  <div class="stripe"></div>
+  <header class="topbar"><div id="brand"></div><div class="topbar-right" id="langBox"></div></header>
+  <div class="split">
+    <section class="split-sheet">
+      <div class="stack reveal" style="max-width:460px">
+        <div><span class="eyebrow" data-i18n="liveTrip"></span><h1 id="headline" style="font-size:clamp(1.6rem,5vw,2.2rem);margin-top:6px">…</h1></div>
+        <div class="card" id="driver"></div>
+        <div class="grid-3" style="grid-template-columns:repeat(3,1fr)">
+          <div class="stat"><div class="k" data-i18n="distance"></div><div class="v" id="dist" style="font-size:1.3rem">-</div></div>
+          <div class="stat"><div class="k" data-i18n="fareSoFar"></div><div class="v" id="fare" style="font-size:1.3rem">-</div></div>
+          <div class="stat"><div class="k" data-i18n="time"></div><div class="v" id="time" style="font-size:1.3rem">-</div></div>
+        </div>
+        <p class="muted small" id="seen"></p>
+        <a class="btn maroon block" href="tel:119" id="call"></a>
+      </div>
+    </section>
+    <section class="split-map"><div id="map" class="map"></div></section>
+  </div>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script type="module">
-    import { api, $, rs, km, driverCard } from './common.js';
+    import { $, api, icon, rs, dur, t, brandHtml, langSwitchHtml, bindLangSwitch, plateHtml, initials, statusChip, makeMap, pinIcon, tukIcon, escapeHtml } from './assets/common.js';
+    $('#brand').innerHTML = brandHtml();
+    $('#langBox').innerHTML = langSwitchHtml();
+    $('#call').innerHTML = `${icon.phone}${'119'} · Police`;
     const s = new URLSearchParams(location.search).get('s');
-    const map = L.map('map').setView([6.9271, 79.8612], 13);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
-    let marker = null;
+    const map = makeMap($('#map'));
+    let tuk = null, line = null, dest = null, fitted = false, trip = null;
+
     async function tick() {
-      const t = await api(`/api/trip/share/${s}`);
-      $('#status').textContent = { ready: 'Not started', active: 'On the way', ended: 'Arrived', cancelled: 'Cancelled' }[t.status];
-      $('#driver').innerHTML = driverCard(t.driver);
-      $('#dest').textContent = t.destination ? `Going to ${t.destination.name}` : '';
-      $('#dist').textContent = km(t.distanceKm);
-      $('#fare').textContent = rs(t.fareRs);
-      if (t.last) {
-        marker = marker || L.marker([t.last.lat, t.last.lng]).addTo(map);
-        marker.setLatLng([t.last.lat, t.last.lng]);
-        map.panTo([t.last.lat, t.last.lng]);
-        $('#seen').textContent = `Last seen ${new Date(t.last.ts).toLocaleTimeString('en-LK')}`;
+      try { trip = await api(`/api/trip/share/${s}`); } catch (e) { $('#headline').textContent = 'Trip not found'; return; }
+      const head = { ready: 'Getting ready', active: trip.destination ? `On the way to ${trip.destination.name}` : 'On the way', ended: 'Arrived safely', cancelled: 'Ride cancelled' }[trip.status];
+      $('#headline').textContent = head;
+      $('#driver').innerHTML = `<div class="row"><div class="avatar">${escapeHtml(initials(trip.driver.name))}</div><div class="grow"><b>${escapeHtml(trip.driver.name)}</b><div style="margin-top:6px">${plateHtml(trip.driver.plate)}</div></div></div><div style="margin-top:10px">${statusChip(trip.driver.status)}</div>`;
+      $('#dist').textContent = `${trip.distanceKm.toFixed(1)} km`;
+      $('#fare').textContent = rs(trip.fareRs);
+      if (trip.startedAt) $('#time').textContent = dur((trip.endedAt ? new Date(trip.endedAt) : Date.now()) - new Date(trip.startedAt));
+      if (!map) return;
+      if (trip.destination && !dest) dest = L.marker([trip.destination.lat, trip.destination.lng], { icon: pinIcon() }).addTo(map);
+      const { path } = await api(`/api/trip/share/${s}/path`).catch(() => ({ path: [] }));
+      if (path.length) {
+        line ? line.setLatLngs(path) : (line = L.polyline(path, { color: '#15130f', weight: 5 }).addTo(map));
+        const lastP = path[path.length - 1];
+        tuk ? tuk.setLatLng(lastP) : (tuk = L.marker(lastP, { icon: tukIcon() }).addTo(map));
+        if (!fitted) { map.fitBounds(line.getBounds().extend(dest ? dest.getLatLng() : lastP), { padding: [50, 50] }); fitted = true; } else map.panTo(lastP);
       }
+      if (trip.last) $('#seen').textContent = `Last update ${new Date(trip.last.ts).toLocaleTimeString('en-GB')}`;
     }
-    tick(); setInterval(tick, 5000);
+    bindLangSwitch(); tick(); setInterval(tick, 5000);
   </script>
 </body>
 </html>
