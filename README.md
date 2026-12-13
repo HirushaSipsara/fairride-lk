@@ -23,7 +23,8 @@ The UI is plain HTML, CSS and JavaScript modules (no build step), mobile-first, 
 | --- | --- | --- |
 | Plan a ride, get an estimate | `/` | Passenger |
 | Live meter (opened by the QR) | `/ride.html?c=CODE` | Passenger |
-| Sign up, New ride QR, live fare | `/driver.html` | Driver |
+| Sign up, New ride QR, earnings | `/driver.html` | Driver |
+| Current ride: start, navigate, end | `/drive.html?id=TRIP` | Driver |
 | Approve drivers, set rates | `/admin.html` (token = `ADMIN_TOKEN`) | Fare authority |
 | Receipt and rating | `/receipt.html?id=TRIP` | Passenger |
 | Live trip for family | `/track.html?s=TOKEN` | Anyone with the link |
@@ -31,12 +32,25 @@ The UI is plain HTML, CSS and JavaScript modules (no build step), mobile-first, 
 
 ### Two-minute demo on one laptop
 
-1. Open `/driver.html` and sign up.
-2. In another window open `/admin.html`, sign in with the admin token, click **Approve**.
+1. Open `/driver.html` and register (or sign in with phone + PIN).
+2. In another window open `/authority/`, sign in with the admin key, click **Approve**.
 3. Back on the driver page, tap **New ride**. A QR and a 10-character code appear.
-4. In a third window open `/`, search a destination (or tap the map) to see the estimate.
+4. In a third window open `/passenger.html`, search a destination (or tap the map) to see the estimate.
 5. Type the code in **No camera?** and click **Connect**.
-6. Tick **Demo mode**, tap **Start trip**, watch both screens count up, then **End trip**.
+6. The driver's phone jumps to **Current ride** (`/drive.html`). It shows where the passenger is going,
+   **Navigate in Google Maps**, the meter, and **Start trip** / **End trip**.
+7. On the driver page tick **Demo mode**, tap **Start trip**, watch both screens count up, then **End trip**.
+   The passenger page is view-only (driver details, meter, map, Share, SOS) and moves to the receipt when the driver ends.
+
+### Who controls the meter
+
+Only the driver's phone starts the trip, sends the GPS points and ends it
+(`POST /api/trip/driver/trips/:id/start|points|end` with `x-driver-secret`, checked against driver-api and the trip's driver).
+The passenger's key (`x-trip-key`) is now only for the route line and the rating.
+**Navigate in Google Maps** uses the free universal link
+`https://www.google.com/maps/dir/?api=1&destination=LAT,LNG&travelmode=driving`: no API key, it opens the Maps app on phones.
+While the driver is in Google Maps the browser may pause GPS; when they come back, the next point is counted as a straight line
+from the last one (the 80 km/h jump filter still applies), so the fare can be slightly under the road distance, never over.
 
 ### On real phones
 

@@ -27,6 +27,8 @@
     .big-code { font: 800 1.7rem var(--f-mono); letter-spacing: .22em; text-align: center; margin-top: 22px; }
     .trip-live { border: 1.5px solid rgba(127, 224, 173, .35); background: linear-gradient(180deg, rgba(27,122,76,.18), transparent); }
     .hist-fare { font: 800 1.05rem var(--f-mono); }
+    a.current { display: block; text-decoration: none; color: inherit; }
+    a.current .btn svg { width: 18px; height: 18px; }
     .onboard-art { display: grid; place-items: center; height: 120px; border-radius: 24px; background: repeating-linear-gradient(-45deg, var(--saffron) 0 18px, var(--ink) 18px 36px); margin-bottom: 18px; }
     .auth-tabs { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 16px; }
     .auth-tabs button { min-height: 44px; }
@@ -203,25 +205,31 @@
       if (hist) renderHistory(hist);
     }
 
+    // When a passenger scans the QR, the driver goes straight to the Current ride page (start, navigate, end).
+    // If the driver comes back here during a ride, this card links back to it instead of jumping again.
+    // Only touch the card when it changes, so a tap on it is never lost to a 3-second refresh.
+    let liveHtml = null;
+    const setLive = (html) => { if (html !== liveHtml) { liveHtml = html; $('#live').innerHTML = html; } };
     function renderLive(trip) {
-      if (!trip) { $('#live').innerHTML = ''; return; }
-      if (qrModal && (trip.status === 'ready' || trip.status === 'active')) { qrModal.close(); qrModal = null; }
-      if (trip.id !== lastTripId || trip.status !== lastStatus) {
-        if (trip.id !== lastTripId && trip.status === 'ready') toast('Passenger connected');
-        if (lastStatus === 'active' && trip.status === 'ended') toast(`Ride ended · collect ${rs(trip.fareRs)}`);
-        lastTripId = trip.id; lastStatus = trip.status;
+      const open = trip && (trip.status === 'ready' || trip.status === 'active');
+      if (open && qrModal) { qrModal.close(); qrModal = null; }
+      if (open && sessionStorage.getItem('openedTrip') !== trip.id) {
+        sessionStorage.setItem('openedTrip', trip.id);
+        location.href = `/drive.html?id=${trip.id}`;
+        return;
       }
-      const label = { ready: 'Passenger connected · waiting to start', active: 'Meter running', ended: 'Ride ended · collect this fare', cancelled: 'Ride cancelled' }[trip.status];
-      $('#live').innerHTML = `
-        <section class="meter">
-          <div class="meter-top"><span class="meter-label">${label}</span><span class="status-pill ${trip.status === 'active' ? 'live' : trip.status === 'ready' ? 'ready' : ''}">${trip.status === 'active' ? '<i class="dot pulse"></i>Live' : trip.status}</span></div>
-          <div class="meter-glass"><div class="lcd"><span class="cur">RS</span><span class="val" data-ghost="8,888">${Number(trip.fareRs || 0).toLocaleString('en-LK')}</span></div></div>
-          <div class="meter-stats">
-            <div><span>Distance</span><b>${trip.distanceKm.toFixed(2)}</b></div>
-            <div><span>Estimate</span><b>${trip.estimate ? Number(trip.estimate.fareRs).toLocaleString('en-LK') : '-'}</b></div>
-            <div><span>To</span><b style="font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(trip.destination?.name || 'Meter only')}</b></div>
-          </div>
-        </section>`;
+      if (!trip || trip.status === 'cancelled') { setLive(''); return; }
+      if (trip.id !== lastTripId || trip.status !== lastStatus) { lastTripId = trip.id; lastStatus = trip.status; }
+      if (open) {
+        setLive(`
+          <a class="card trip-live current" href="/drive.html?id=${trip.id}">
+            <div class="row between"><span class="eyebrow">${trip.status === 'active' ? 'Meter running' : 'Passenger connected · waiting to start'}</span><span class="status-pill ${trip.status === 'active' ? 'live' : 'ready'}">${trip.status === 'active' ? '<i class="dot pulse"></i>Live' : 'Ready'}</span></div>
+            <div class="row between" style="margin-top:10px"><div><b style="font-size:1.15rem">${escapeHtml(trip.destination?.name || 'Meter only')}</b><div class="muted small">${trip.distanceKm.toFixed(2)} km · ${rs(trip.fareRs)} so far</div></div></div>
+            <span class="btn saffron block" style="margin-top:14px">Open current ride ${icon.arrow}</span>
+          </a>`);
+        return;
+      }
+      setLive(`<div class="card flat"><span class="eyebrow">Last ride · collect this fare</span><div class="row between" style="margin-top:6px"><b>${escapeHtml(trip.destination?.name || 'Meter only')}</b><span class="hist-fare">${rs(trip.fareRs)}</span></div></div>`);
     }
 
     function renderHistory(h) {

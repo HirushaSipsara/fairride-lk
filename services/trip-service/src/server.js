@@ -171,20 +171,17 @@ app.get('/trips/:id', async (req, reply) => {
   return t && publicTrip(t);
 });
 
-app.post('/trips/:id/start', async (req, reply) => {
-  const t = await loadTrip(req, reply, { needKey: true });
-  if (!t) return;
+// ---- the meter: only the driver's phone starts it, feeds it GPS and ends it ----
+async function startTrip(t, reply) {
   if (t.status !== 'ready') return reply.code(409).send({ error: `trip is ${t.status}` });
   const { rows } = await pool.query("UPDATE trips SET status='active', started_at=now() WHERE id=$1 RETURNING *", [t.id]);
   tripsCounter.inc({ event: 'started' });
   return publicTrip(rows[0]);
-});
+}
 
-// GPS points from the passenger's phone. The server decides what distance counts.
-app.post('/trips/:id/points', async (req, reply) => {
-  const t0 = await loadTrip(req, reply, { needKey: true });
-  if (!t0) return;
-  const points = Array.isArray(req.body?.points) ? req.body.points.slice(0, 200) : [];
+// GPS points from the driver's phone. The server decides what distance counts.
+async function addPoints(t0, rawPoints, reply) {
+  const points = Array.isArray(rawPoints) ? rawPoints.slice(0, 200) : [];
   const db = await pool.connect();
   try {
     await db.query('BEGIN');
@@ -218,12 +215,11 @@ app.post('/trips/:id/points', async (req, reply) => {
   } finally {
     db.release();
   }
-});
+}
 
-app.post('/trips/:id/end', async (req, reply) => {
-  const t = await loadTrip(req, reply, { needKey: true });
-  if (!t) return;
-  if (t.status === 'ended') return publicTrip(t);
+// Ending a running trip fixes the fare; ending one that never started cancels it.
+async function endTrip(t) {
+  if (t.status === 'ended' || t.status === 'cancelled') return publicTrip(t);
   const status = t.status === 'ready' ? 'cancelled' : 'ended';
   const fare = status === 'ended' ? fareRs(t.distance_m, t.rate) : 0;
   const { rows } = await pool.query(
@@ -233,7 +229,7 @@ app.post('/trips/:id/end', async (req, reply) => {
   tripsCounter.inc({ event: status });
   if (status === 'ended') fareHistogram.observe(fare);
   return publicTrip(rows[0]);
-});
+}
 
 app.post('/trips/:id/rating', async (req, reply) => {
   const t = await loadTrip(req, reply, { needKey: true });
@@ -294,6 +290,36 @@ async function verifyDriver(req) {
   const res = await fetch(`${DRIVER_API_URL}/me`, { headers: { 'x-driver-secret': String(secret) } });
   return res.ok ? res.json() : null;
 }
+
+// A trip the signed-in driver owns (x-driver-secret), or a 401/404 reply.
+async function loadDriverTrip(req, reply) {
+  const d = await verifyDriver(req);
+  if (!d) { reply.code(401).send({ error: 'unknown driver' }); return null; }
+  const { rows } = await pool.query('SELECT * FROM trips WHERE id::text=$1 AND driver_id=$2', [req.params.id, d.id]);
+  if (!rows[0]) { reply.code(404).send({ error: 'trip not found' }); return null; }
+  return rows[0];
+}
+
+app.get('/driver/trips/:id', async (req, reply) => {
+  const t = await loadDriverTrip(req, reply);
+  return t && publicTrip(t);
+});
+app.post('/driver/trips/:id/start', async (req, reply) => {
+  const t = await loadDriverTrip(req, reply);
+  return t && startTrip(t, reply);
+});
+app.post('/driver/trips/:id/points', async (req, reply) => {
+  const t = await loadDriverTrip(req, reply);
+  return t && addPoints(t, req.body?.points, reply);
+});
+app.post('/driver/trips/:id/end', async (req, reply) => {
+  const t = await loadDriverTrip(req, reply);
+  return t && endTrip(t);
+});
+app.get('/driver/trips/:id/path', async (req, reply) => {
+  const t = await loadDriverTrip(req, reply);
+  return t && { path: await pathFor(t.id) };
+});
 
 app.get('/driver/trips', async (req, reply) => {
   const d = await verifyDriver(req);

@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f4eee3" />
+  <meta name="robots" content="noindex" />
+  <title>Current ride · FairRide LK</title>
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;600;800&family=Instrument+Sans:wght@400;500;600;700&family=Unbounded:wght@500;700;800&display=swap" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="/assets/app.css" />
+  <style>
+    .drive-grid { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+    @media (min-width: 960px) { .drive-grid { grid-template-columns: 440px minmax(0, 1fr); align-items: start; } .drive-side { position: sticky; top: 90px; } .drive-grid .map { height: calc(100dvh - 140px); } }
+    .drive-grid .map { height: 300px; }
+    .phase { display: flex; align-items: center; gap: 12px; }
+    .phase .dotbig { width: 14px; height: 14px; border-radius: 50%; background: var(--saffron); box-shadow: 0 0 0 6px rgba(255,176,0,.2); flex: none; }
+    .phase.live .dotbig { background: var(--leaf); box-shadow: 0 0 0 6px rgba(27,122,76,.2); animation: pulse 1.6s infinite; color: var(--leaf); }
+    .phase h1 { font-size: clamp(1.4rem, 5vw, 1.9rem); line-height: 1.1; }
+    .dest { display: grid; gap: 12px; }
+    .dest .where { display: flex; gap: 12px; align-items: flex-start; }
+    .dest .where svg { width: 24px; height: 24px; color: var(--maroon); flex: none; margin-top: 2px; }
+    body.dark .dest .where svg { color: var(--saffron); }
+    .dest .where b { display: block; font-size: 1.1rem; line-height: 1.25; }
+    .nav-btn { --bg: #1a73e8; --fg: #fff; background: #1a73e8; color: #fff; }
+    .nav-btn svg { width: 22px; height: 22px; }
+    .sticky-cta { position: sticky; bottom: 0; z-index: 20; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--paper) 30%); display: grid; gap: 8px; }
+    body.dark .sticky-cta { background: linear-gradient(transparent, var(--ink) 30%); }
+    .end-btn { --bg: var(--maroon); --fg: #fff; background: var(--maroon); color: #fff; }
+    .toggle { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+    .toggle input { appearance: none; width: 46px; height: 28px; border-radius: 99px; background: var(--line-2); position: relative; cursor: pointer; transition: background .2s; flex: none; }
+    .toggle input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .2s var(--ease); box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+    .toggle input:checked { background: var(--leaf); }
+    .toggle input:checked::after { transform: translateX(18px); }
+    .collect { text-align: center; }
+    .collect .lcd { justify-content: center; }
+    .collect .val { font-size: clamp(3rem, 16vw, 4.6rem); }
+  </style>
+</head>
+<body>
+  <script>try{var t=JSON.parse(localStorage.getItem('theme'));if((t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))==='dark')document.body.classList.add('dark')}catch(e){}</script>
+  <div class="stripe"></div>
+  <header class="topbar"><div id="brand"></div></header>
+
+  <main class="wrap">
+    <div id="error" hidden class="card narrow" style="margin:40px auto;text-align:center"></div>
+
+    <!-- ride finished: what to collect -->
+    <section id="done" hidden class="narrow stack reveal" style="margin:24px auto">
+      <section class="meter collect">
+        <div class="meter-top"><span class="meter-label" id="doneLabel">Ride ended · collect this fare</span><span class="status-pill">Ended</span></div>
+        <div class="meter-glass"><div class="lcd"><span class="cur">RS</span><span class="val" id="doneFare">0</span></div></div>
+        <div class="meter-stats">
+          <div><span>Distance</span><b id="doneKm">0.00</b></div>
+          <div><span>Time</span><b id="doneTime">0:00</b></div>
+          <div><span>Estimate</span><b id="doneEst">-</b></div>
+        </div>
+      </section>
+      <p class="muted small" style="text-align:center;margin:0">The passenger sees the same fare and a receipt on their phone.</p>
+      <a class="btn saffron lg block" href="/driver.html" id="homeBtn">Back to driver home</a>
+    </section>
+
+    <!-- the running ride -->
+    <div class="drive-grid" id="ride" hidden>
+      <div class="drive-side stack reveal">
+        <div class="phase" id="phase"><span class="dotbig"></span><div><span class="eyebrow" id="phaseEyebrow">Passenger connected</span><h1 id="phaseTitle">Ready to start</h1></div></div>
+
+        <!-- where the passenger is going + Google Maps -->
+        <section class="card dest" id="destCard"></section>
+
+        <!-- the meter -->
+        <section class="meter" aria-live="polite">
+          <div class="meter-top">
+            <span class="meter-label">Fare so far</span>
+            <span class="status-pill" id="status"></span>
+          </div>
+          <div class="meter-glass"><div class="lcd"><span class="cur">RS</span><span class="val" id="fare" data-ghost="8,888">0</span></div></div>
+          <div class="meter-stats">
+            <div><span>Distance</span><b id="dist">0.00</b></div>
+            <div><span>Time</span><b id="time">0:00</b></div>
+            <div><span>Estimate</span><b id="est">-</b></div>
+          </div>
+          <div class="meter-bar" id="bar"><i></i></div>
+          <div class="meter-foot"><span id="rateTxt" class="num"></span><span id="gps" class="num"></span></div>
+        </section>
+
+        <section class="card flat">
+          <label class="toggle"><input type="checkbox" id="sim" /><span><b>Demo mode</b><br /><span class="muted small">Simulate driving to the destination, for testing indoors</span></span></label>
+        </section>
+
+        <div class="sticky-cta">
+          <button class="btn saffron lg block" id="start" hidden><span id="playIcon"></span>Start trip</button>
+          <button class="btn end-btn lg block" id="end" hidden><span id="stopIcon"></span>End trip</button>
+          <button class="btn ghost block" id="cancel" hidden>Cancel this ride</button>
+        </div>
+      </div>
+      <div id="map" class="map"></div>
+    </div>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script type="module">
+    import { $, api, store, icon, rs, fmtRs, dur, toast, modal, mountChrome, makeMap, pinIcon, tukIcon, escapeHtml } from '/assets/common.js';
+
+    mountChrome({ tag: 'Current ride', active: 'driver', back: '/driver.html', backLabel: 'Driver home', footer: false });
+    $('#playIcon').outerHTML = icon.play;
+    $('#stopIcon').outerHTML = icon.stop;
+
+    const me = store.get('driver');
+    if (!me) location.replace('/driver.html');
+    const H = () => ({ 'x-driver-secret': me.secret });
+    const tripId = new URLSearchParams(location.search).get('id') || store.get('driverTrip');
+    let trip = null, buffer = [], watchId = null, simTimer = null, last = null, map = null, tuk = null, line = null, destPin = null, lastFare = null, wakeLock = null, pollTimer = null;
+
+    function showError(title, msg) {
+      $('#error').hidden = false;
+      $('#error').innerHTML = `<div class="brand-mark" style="width:64px;height:64px;border-radius:20px;margin:0 auto">${icon.tuk}</div><h2 style="margin:12px 0 6px">${escapeHtml(title)}</h2><p class="muted">${escapeHtml(msg)}</p><a class="btn saffron block" href="/driver.html">Back to driver home</a>`;
+    }
+
+    // Google Maps turn-by-turn: the universal URL opens the Maps app on Android and iPhone, the website on a computer. No API key.
+    const mapsUrl = (d) => `https://www.google.com/maps/dir/?api=1&destination=${d.lat},${d.lng}&travelmode=driving`;
+
+    async function load() {
+      if (!tripId) return showError('No ride open', 'Tap New ride on the driver home and let the passenger scan your QR.');
+      try { trip = await api(`/api/trip/driver/trips/${tripId}`, { headers: H() }); }
+      catch (e) { store.del('driverTrip'); return showError('Ride not found', e.status === 404 ? 'This ride is not on your account.' : e.message); }
+      store.set('driverTrip', trip.id);
+      if (history.replaceState && !location.search.includes(trip.id)) history.replaceState(null, '', `?id=${trip.id}`);
+      if (trip.status === 'ended' || trip.status === 'cancelled') return showDone();
+      $('#ride').hidden = false;
+      map = makeMap($('#map'));
+      renderDest();
+      render();
+      if (trip.status === 'active') { await loadPath(); startGps(); keepAwake(); }
+      pollTimer = setInterval(tick, 3000);
+      setInterval(renderTime, 1000);
+    }
+
+    function renderDest() {
+      const d = trip.destination;
+      $('#destCard').innerHTML = d
+        ? `<div class="where">${icon.pin}<div><span class="eyebrow">Passenger is going to</span><b>${escapeHtml(d.name)}</b>${trip.estimate ? `<span class="muted small">About ${trip.estimate.km.toFixed(1)} km · estimate ${rs(trip.estimate.fareRs)}</span>` : ''}</div></div>
+           <a class="btn nav-btn lg block" href="${mapsUrl(d)}" target="_blank" rel="noopener" id="navBtn">${icon.route}Navigate in Google Maps</a>
+           <p class="muted small" style="margin:0">Opens Google Maps with the route. Come back here to end the trip; the meter keeps the distance.</p>`
+        : `<div class="where">${icon.pin}<div><span class="eyebrow">No destination set</span><b>Meter only</b><span class="muted small">Ask the passenger where they are going.</span></div></div>`;
+      if (map && d && !destPin) { destPin = L.marker([d.lat, d.lng], { icon: pinIcon() }).addTo(map); map.setView([d.lat, d.lng], 14); }
+    }
+
+    function render() {
+      const live = trip.status === 'active';
+      $('#phase').classList.toggle('live', live);
+      $('#phaseEyebrow').textContent = live ? 'Meter running' : 'Passenger connected';
+      $('#phaseTitle').textContent = live ? 'Drive safely. Tap End trip on arrival.' : 'Tap Start trip when the passenger is in.';
+      $('#status').className = `status-pill ${live ? 'live' : 'ready'}`;
+      $('#status').innerHTML = live ? '<i class="dot pulse"></i>Live' : 'Ready';
+      const val = fmtRs(trip.fareRs);
+      const f = $('#fare');
+      if (val !== lastFare) { f.textContent = val; f.classList.remove('tick'); void f.offsetWidth; f.classList.add('tick'); lastFare = val; }
+      $('#dist').textContent = trip.distanceKm.toFixed(2);
+      $('#est').textContent = trip.estimate ? fmtRs(trip.estimate.fareRs) : '-';
+      $('#rateTxt').textContent = `${trip.rate.firstKmRs} + ${trip.rate.perKmRs}/km`;
+      const pct = trip.estimate?.fareRs ? Math.min(100, (trip.fareRs / trip.estimate.fareRs) * 100) : 0;
+      $('#bar i').style.width = `${pct}%`;
+      $('#start').hidden = trip.status !== 'ready';
+      $('#cancel').hidden = trip.status !== 'ready';
+      $('#end').hidden = !live;
+      if (trip.last) moveTuk([trip.last.lat, trip.last.lng]);
+      renderTime();
+    }
+    function renderTime() {
+      if (!trip?.startedAt) return;
+      $('#time').textContent = dur((trip.endedAt ? new Date(trip.endedAt) : Date.now()) - new Date(trip.startedAt));
+    }
+    function moveTuk(ll) {
+      if (!map) return;
+      if (!tuk) { tuk = L.marker(ll, { icon: tukIcon() }).addTo(map); map.setView(ll, 16); }
+      tuk.setLatLng(ll);
+      if (!line) line = L.polyline([], { color: '#15130f', weight: 5, opacity: 0.85 }).addTo(map);
+      const pts = line.getLatLngs(), prev = pts[pts.length - 1];
+      if (!prev || prev.lat !== ll[0] || prev.lng !== ll[1]) line.addLatLng(ll);
+      if (!map.getBounds().pad(-0.2).contains(ll)) map.panTo(ll);
+    }
+    async function loadPath() {
+      if (!map) return;
+      const { path } = await api(`/api/trip/driver/trips/${trip.id}/path`, { headers: H() }).catch(() => ({ path: [] }));
+      if (path.length) { line = L.polyline(path, { color: '#15130f', weight: 5, opacity: 0.85 }).addTo(map); map.fitBounds(line.getBounds(), { padding: [40, 40] }); }
+    }
+
+    // Every 3 s: send buffered GPS while running, otherwise just refresh (the passenger never changes the trip now).
+    async function tick() {
+      try {
+        if (trip.status === 'active' && buffer.length) {
+          const points = buffer.splice(0);
+          try { trip = await api(`/api/trip/driver/trips/${trip.id}/points`, { method: 'POST', body: { points }, headers: H() }); }
+          catch (e) { buffer.unshift(...points); throw e; }
+        } else {
+          trip = await api(`/api/trip/driver/trips/${trip.id}`, { headers: H() });
+        }
+        if (trip.status === 'ended' || trip.status === 'cancelled') return showDone();
+        render();
+      } catch {}
+    }
+
+    function addPoint(lat, lng, acc) {
+      last = { lat, lng };
+      buffer.push({ lat, lng, acc, ts: Date.now() });
+      $('#gps').textContent = `GPS ±${Math.round(acc)} m`;
+    }
+    function startGps() {
+      stopGps();
+      if ($('#sim').checked) {
+        let p = last || trip.last || (map ? (({ lat, lng }) => ({ lat, lng }))(map.getCenter()) : { lat: 6.9271, lng: 79.8612 });
+        if (!trip.last && trip.destination) p = { lat: trip.destination.lat - 0.02, lng: trip.destination.lng - 0.01 };
+        const target = trip.destination || { lat: p.lat + 1, lng: p.lng };
+        const step = 12 / 111000; // about 43 km/h
+        simTimer = setInterval(() => {
+          const dLat = target.lat - p.lat, dLng = target.lng - p.lng, total = Math.hypot(dLat, dLng);
+          if (total < step) return;
+          const wobble = (Math.random() - 0.5) * step * 0.3;
+          p = { lat: p.lat + (dLat / total) * step + wobble, lng: p.lng + (dLng / total) * step - wobble };
+          addPoint(p.lat, p.lng, 4 + Math.random() * 4);
+        }, 1000);
+      } else if (navigator.geolocation) {
+        watchId = navigator.geolocation.watchPosition(
+          (pos) => addPoint(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy),
+          () => { $('#gps').textContent = 'GPS off'; toast('Allow location for this site so the meter can measure the ride.', 'err'); },
+          { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 },
+        );
+      }
+    }
+    function stopGps() {
+      if (watchId != null) navigator.geolocation.clearWatch(watchId);
+      clearInterval(simTimer); watchId = null; simTimer = null;
+    }
+    // Remember demo mode on this phone so a refresh or a trip to Google Maps keeps the same source.
+    $('#sim').checked = !!store.get('driverSim');
+    $('#sim').onchange = () => { store.set('driverSim', $('#sim').checked); if (trip?.status === 'active') startGps(); };
+
+    // Keep the screen on while the meter runs, so the phone keeps sending GPS.
+    async function keepAwake() { try { wakeLock = await navigator.wakeLock?.request('screen'); } catch {} }
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible' || !trip) return;
+      // Back from Google Maps: pick up the GPS and the screen lock again, and catch up straight away.
+      if (trip.status === 'active') { keepAwake(); if (watchId == null && simTimer == null) startGps(); }
+      tick();
+    });
+    addEventListener('beforeunload', (e) => { if (trip?.status === 'active') { e.preventDefault(); e.returnValue = ''; } });
+
+    $('#start').onclick = async () => {
+      $('#start').disabled = true;
+      try {
+        trip = await api(`/api/trip/driver/trips/${trip.id}/start`, { method: 'POST', headers: H() });
+        render(); startGps(); keepAwake();
+        toast('Meter started');
+      } catch (e) { toast(e.message, 'err'); }
+      $('#start').disabled = false;
+    };
+    $('#end').onclick = () => {
+      const m = modal(`<h2>End this trip?</h2><p class="muted">The fare is fixed and the passenger gets the receipt.</p>
+        <div class="meter" style="margin:14px 0;padding:16px"><div class="lcd"><span class="cur">RS</span><span class="val" style="font-size:2.6rem">${fmtRs(trip.fareRs)}</span></div></div>
+        <div class="grid-2"><button class="btn ghost" data-close>Keep driving</button><button class="btn end-btn" id="confirmEnd">End trip</button></div>`);
+      $('#confirmEnd', m.el).onclick = async () => {
+        $('#confirmEnd', m.el).disabled = true;
+        stopGps();
+        if (buffer.length) { const points = buffer.splice(0); await api(`/api/trip/driver/trips/${trip.id}/points`, { method: 'POST', body: { points }, headers: H() }).catch(() => {}); }
+        try { trip = await api(`/api/trip/driver/trips/${trip.id}/end`, { method: 'POST', headers: H() }); m.close(); showDone(); }
+        catch (e) { toast(e.message, 'err'); $('#confirmEnd', m.el).disabled = false; }
+      };
+    };
+    $('#cancel').onclick = () => {
+      const m = modal(`<h2>Cancel this ride?</h2><p class="muted">Use this if the passenger does not get in. No fare is charged.</p>
+        <div class="grid-2"><button class="btn ghost" data-close>Keep ride</button><button class="btn end-btn" id="yes">Cancel ride</button></div>`);
+      $('#yes', m.el).onclick = async () => {
+        try { trip = await api(`/api/trip/driver/trips/${trip.id}/end`, { method: 'POST', headers: H() }); m.close(); showDone(); }
+        catch (e) { toast(e.message, 'err'); }
+      };
+    };
+
+    function showDone() {
+      stopGps(); clearInterval(pollTimer);
+      wakeLock?.release?.().catch(() => {});
+      store.del('driverTrip');
+      $('#ride').hidden = true;
+      $('#done').hidden = false;
+      const cancelled = trip.status === 'cancelled';
+      $('#doneLabel').textContent = cancelled ? 'Ride cancelled · no fare' : 'Ride ended · collect this fare';
+      $('#doneFare').textContent = fmtRs(trip.fareRs);
+      $('#doneKm').textContent = trip.distanceKm.toFixed(2);
+      $('#doneEst').textContent = trip.estimate ? fmtRs(trip.estimate.fareRs) : '-';
+      if (trip.startedAt) $('#doneTime').textContent = dur(new Date(trip.endedAt || Date.now()) - new Date(trip.startedAt));
+    }
+
+    load();
+  </script>
+</body>
+</html>
