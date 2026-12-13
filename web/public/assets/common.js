@@ -71,9 +71,59 @@ export const icon = {
   print: P('<path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><rect x="7" y="14" width="10" height="7" rx="1"/>'),
   plus: P('<path d="M12 5v14M5 12h14"/>'),
   arrow: P('<path d="M5 12h14M13 6l6 6-6 6"/>'),
+  back: P('<path d="M19 12H5M11 18l-6-6 6-6"/>'),
+  eye: P('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>'),
   globe: P('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'),
   locate: P('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/>'),
 };
+
+// ---------- shared page chrome: back button, top nav, footer ----------
+// Every inner page calls mountChrome() so navigation looks and works the same everywhere.
+const NAV = [
+  ['passenger', '/passenger.html', 'Get a fare'],
+  ['driver', '/driver.html', 'Drivers'],
+  ['stats', '/stats.html', 'Open data'],
+];
+function goBack(fallback) {
+  // Go back inside the site when we came from it; otherwise (opened from a QR, link or bookmark) go to the fallback.
+  const fromHere = document.referrer && new URL(document.referrer).origin === location.origin && document.referrer !== location.href;
+  if (fromHere && history.length > 1) history.back(); else location.href = fallback;
+}
+export function mountChrome({ tag, active = '', back = '/', backLabel = 'Back', footer = true } = {}) {
+  const bar = $('.topbar');
+  if (bar) {
+    let brand = $('#brand', bar);
+    if (!brand) { brand = document.createElement('div'); brand.id = 'brand'; bar.prepend(brand); }
+    brand.innerHTML = brandHtml(tag);
+    const left = document.createElement('div');
+    left.className = 'topbar-left';
+    brand.replaceWith(left);
+    if (back) {
+      const b = document.createElement('a');
+      b.className = 'back-btn';
+      b.href = back;
+      b.innerHTML = `${icon.back}<span>${escapeHtml(backLabel)}</span>`;
+      b.setAttribute('aria-label', backLabel === 'Back' ? 'Go back' : backLabel);
+      b.onclick = (e) => { e.preventDefault(); goBack(back); };
+      left.append(b);
+    }
+    left.append(brand);
+    const nav = document.createElement('nav');
+    nav.className = 'site-nav';
+    nav.setAttribute('aria-label', 'Main');
+    nav.innerHTML = NAV.map(([k, href, label]) => `<a href="${href}"${k === active ? ' aria-current="page"' : ''}>${label}</a>`).join('');
+    left.after(nav);
+  }
+  if (footer) {
+    let f = $('footer.foot');
+    if (!f) { f = document.createElement('footer'); f.className = 'foot'; ($('main') || document.body).append(f); }
+    f.innerHTML = footerInner();
+  }
+}
+export function footerInner() {
+  return `<span>FairRide LK · open source · built for Sri Lanka</span>
+    <nav aria-label="Footer"><a href="/">Home</a>${NAV.map(([, href, label]) => `<a href="${href}">${label}</a>`).join('')}<a href="/authority/">Authority staff</a></nav>`;
+}
 
 export function brandHtml(tag = 'Fair fare, every ride') {
   return `<a class="brand" href="/" aria-label="FairRide LK home">

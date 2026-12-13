@@ -86,10 +86,12 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script type="module">
-    import { $, api, store, icon, rs, fmtRs, km, dur, t, toast, modal, copyText, brandHtml, langSwitchHtml, bindLangSwitch, plateHtml, initials, statusChip, makeMap, pinIcon, tukIcon, escapeHtml } from '/assets/common.js';
+    import { $, api, store, icon, rs, fmtRs, km, dur, t, toast, modal, copyText, mountChrome, langSwitchHtml, bindLangSwitch, plateHtml, initials, statusChip, makeMap, pinIcon, tukIcon, escapeHtml } from '/assets/common.js';
 
-    $('#brand').innerHTML = brandHtml();
     $('#langBox').innerHTML = langSwitchHtml();
+    mountChrome({ tag: 'Your ride', active: 'passenger', back: '/passenger.html', footer: false });
+    // Leaving while the meter runs would lose the passenger's view of it: ask first.
+    addEventListener('beforeunload', (e) => { if (trip?.status === 'active') { e.preventDefault(); e.returnValue = ''; } });
     for (const [id, ic] of [['shareIcon', 'share'], ['sosIcon', 'sos'], ['playIcon', 'play'], ['stopIcon', 'stop']]) $('#' + id).outerHTML = icon[ic];
 
     const code = new URLSearchParams(location.search).get('c');
@@ -98,7 +100,7 @@
 
     function showError(title, msg) {
       $('#error').hidden = false;
-      $('#error').innerHTML = `<div style="font-size:42px">🛺</div><h2 style="margin:8px 0">${escapeHtml(title)}</h2><p class="muted">${escapeHtml(msg)}</p><a class="btn saffron block" href="/passenger.html">${t('newRide')}</a>`;
+      $('#error').innerHTML = `<div class="brand-mark" style="width:64px;height:64px;border-radius:20px;margin:0 auto">${icon.tuk}</div><h2 style="margin:8px 0">${escapeHtml(title)}</h2><p class="muted">${escapeHtml(msg)}</p><a class="btn saffron block" href="/passenger.html">${t('newRide')}</a><a class="btn ghost block" href="/" style="margin-top:10px">Home</a>`;
     }
 
     async function connect() {

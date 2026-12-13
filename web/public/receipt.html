@@ -47,12 +47,13 @@
       <a class="btn ghost" href="/passenger.html" id="newRide"></a>
       <button class="btn ghost" id="print"></button>
     </div>
+    <footer class="foot no-print"></footer>
   </main>
 
   <script type="module">
-    import { $, api, store, icon, rs, km, when, t, toast, brandHtml, langSwitchHtml, bindLangSwitch, plateHtml, escapeHtml } from '/assets/common.js';
-    $('#brand').innerHTML = brandHtml();
+    import { $, api, store, icon, rs, km, when, t, toast, mountChrome, langSwitchHtml, bindLangSwitch, plateHtml, escapeHtml } from '/assets/common.js';
     $('#langBox').innerHTML = langSwitchHtml();
+    mountChrome({ tag: 'Receipt', active: 'passenger', back: '/', backLabel: 'Home' });
 
     const id = new URLSearchParams(location.search).get('id');
     const key = store.get(`key:${id}`);

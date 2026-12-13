@@ -35,14 +35,30 @@
     .fb .stars-txt { color: var(--saffron); letter-spacing: 2px; font-size: 1.05rem; white-space: nowrap; }
     .fb.low .stars-txt { color: var(--maroon); }
     .login { min-height: 100dvh; display: grid; place-items: center; padding: 20px; background: radial-gradient(800px 400px at 50% 0%, rgba(255,176,0,.25), transparent 70%); }
-    .login .card { width: 100%; max-width: 420px; }
+    .login .card { width: 100%; max-width: 440px; }
+    .login-back { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: .9rem; text-decoration: none; color: var(--muted); margin-bottom: 18px; min-height: 44px; }
+    .login-back:hover { color: var(--ink); }
+    .login-back svg { width: 18px; height: 18px; }
+    .pw { position: relative; }
+    .pw .input { padding-right: 56px; font-family: var(--f-mono); }
+    .pw button { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border: 0; background: none; color: var(--muted); cursor: pointer; border-radius: 10px; display: grid; place-items: center; }
+    .pw button svg { width: 20px; height: 20px; }
+    .login-err { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--maroon-soft); color: var(--maroon); font-weight: 600; font-size: .9rem; }
+    .side-foot a, .side-foot .link { color: #cfc6b5; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; min-height: 36px; }
+    .side-foot a:hover, .side-foot .link:hover { color: #fff; }
+    .side-foot svg { width: 18px; height: 18px; }
     @media (max-width: 900px) {
-      .content .grid-2 { grid-template-columns: 1fr; }
+      .content .grid-2 { grid-template-columns: minmax(0, 1fr); }
+      .content .grid-2 > * { min-width: 0; }
       .fb { grid-template-columns: 1fr; gap: 4px; }
-      .shell { grid-template-columns: 1fr; }
-      .side { position: sticky; top: 0; z-index: 40; height: auto; flex-direction: row; align-items: center; padding: 10px 12px; gap: 10px; overflow-x: auto; }
-      .side .brand-tag, .side-foot { display: none; }
-      .nav { display: flex; gap: 4px; }
+      .shell { grid-template-columns: minmax(0, 1fr); }
+      .side, .content { min-width: 0; }
+      .side { position: sticky; top: 0; z-index: 40; height: auto; flex-direction: row; align-items: center; padding: 10px 12px; gap: 10px; }
+      .side .brand-tag, .side .brand-name, .side-foot .hide-sm, .side-foot br { display: none; }
+      .side-foot { margin: 0 0 0 auto; display: flex; gap: 4px; flex: none; }
+      .side-foot a, .side-foot .link { min-height: 40px; padding: 0 8px; }
+      .side-foot .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+      .nav { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; min-width: 0; flex: 1; }
       .nav a { padding: 9px 11px; white-space: nowrap; }
       .nav a span.lbl { display: none; }
       .nav a.on span.lbl { display: inline; }
@@ -54,12 +70,19 @@
 
   <div class="login" id="login" hidden>
     <form class="card reveal" id="loginForm">
+      <a class="login-back" href="/"><span data-ic="back"></span>Back to FairRide LK</a>
       <div id="loginBrand" style="margin-bottom:18px"></div>
-      <span class="eyebrow">Restricted</span>
+      <span class="eyebrow">Staff only · Fare authority</span>
       <h1 style="font-size:1.7rem;margin:6px 0 6px">Fare authority console</h1>
       <p class="muted" style="margin:0 0 16px">Approve drivers, set official rates and read passenger feedback.</p>
-      <label class="field"><span>Admin access token</span><input class="input" id="token" type="password" required autocomplete="current-password" /></label>
-      <button class="btn saffron lg block" style="margin-top:16px">Sign in</button>
+      <label class="field" for="token"><span>Admin access key</span></label>
+      <div class="pw">
+        <input class="input" id="token" type="password" required autocomplete="current-password" spellcheck="false" autocapitalize="off" aria-describedby="loginErr" />
+        <button type="button" id="peek" aria-label="Show access key" aria-pressed="false"></button>
+      </div>
+      <div class="login-err" id="loginErr" role="alert" hidden></div>
+      <button class="btn saffron lg block" id="signin" style="margin-top:16px">Sign in</button>
+      <p class="muted small" style="margin:12px 0 0">You stay signed in until you close this tab.</p>
     </form>
   </div>
 
@@ -73,8 +96,9 @@
         <a href="#feedback" data-p="feedback"><span data-ic="chat"></span><span class="lbl">Feedback</span></a>
       </nav>
       <div class="side-foot">
-        <a href="/stats.html" style="color:#cfc6b5">Public open data →</a><br />
-        <button class="link" id="signout" style="margin-top:8px;color:#cfc6b5">Sign out</button>
+        <a href="/" class="hide-sm"><span data-ic="back"></span>View the public site</a><br />
+        <a href="/stats.html" class="hide-sm"><span data-ic="chart"></span>Public open data</a><br />
+        <button class="link" id="signout" aria-label="Sign out"><span data-ic="logout"></span><span class="lbl">Sign out</span></button>
       </div>
     </aside>
 
@@ -140,14 +164,28 @@
     $('#loginBrand').innerHTML = brandHtml('Fare authority');
     $('#sideBrand').innerHTML = brandHtml('Fare authority');
     $$('[data-ic]').forEach((el) => (el.outerHTML = icon[el.dataset.ic]));
+    $('#peek').innerHTML = icon.eye;
+    $('#peek').onclick = () => { const show = $('#token').type === 'password'; $('#token').type = show ? 'text' : 'password'; $('#peek').setAttribute('aria-pressed', String(show)); $('#peek').setAttribute('aria-label', show ? 'Hide access key' : 'Show access key'); };
+    const loginError = (msg) => { $('#loginErr').textContent = msg; $('#loginErr').hidden = !msg; if (msg) $('#token').focus(); };
     $('#today').textContent = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
     let token = sessionStorage.getItem('adminToken');
     let drivers = [], rates = [], stats = null, filter = 'all';
     const H = () => ({ 'x-admin-token': token });
 
-    $('#loginForm').onsubmit = async (e) => { e.preventDefault(); token = $('#token').value; sessionStorage.setItem('adminToken', token); start(); };
-    $('#signout').onclick = () => { sessionStorage.removeItem('adminToken'); location.reload(); };
+    $('#loginForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const v = $('#token').value.trim();
+      if (!v) return loginError('Enter the admin access key.');
+      loginError(''); $('#signin').disabled = true; $('#signin').textContent = 'Checking…';
+      token = v; sessionStorage.setItem('adminToken', token);
+      await start();
+      $('#signin').disabled = false; $('#signin').textContent = 'Sign in';
+    };
+    $('#signout').onclick = () => {
+      const m = modal(`<h2>Sign out of the console?</h2><p class="muted">You will need the access key to sign in again.</p><div class="grid-2"><button class="btn ghost" data-close>Cancel</button><button class="btn maroon" id="yes">Sign out</button></div>`);
+      $('#yes', m.el).onclick = () => { sessionStorage.removeItem('adminToken'); location.replace('/authority/'); };
+    };
 
     async function load() {
       [drivers, rates, stats] = await Promise.all([
@@ -271,7 +309,7 @@
         setInterval(() => load().catch(() => {}), 8000);
       } catch (e) {
         $('#login').hidden = false; $('#shell').hidden = true;
-        if (token) toast(e.status === 401 ? 'Wrong admin token' : e.message, 'err');
+        if (token) loginError(e.status === 401 ? 'That access key is not right. Check it and try again.' : e.message);
         sessionStorage.removeItem('adminToken'); token = null;
       }
     }

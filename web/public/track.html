@@ -32,9 +32,9 @@
   </div>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script type="module">
-    import { $, api, icon, rs, dur, t, brandHtml, langSwitchHtml, bindLangSwitch, plateHtml, initials, statusChip, makeMap, pinIcon, tukIcon, escapeHtml } from '/assets/common.js';
-    $('#brand').innerHTML = brandHtml();
+    import { $, api, icon, rs, dur, t, mountChrome, langSwitchHtml, bindLangSwitch, plateHtml, initials, statusChip, makeMap, pinIcon, tukIcon, escapeHtml } from '/assets/common.js';
     $('#langBox').innerHTML = langSwitchHtml();
+    mountChrome({ tag: 'Live trip', back: '/', backLabel: 'Home', footer: false });
     $('#call').innerHTML = `${icon.phone}${'119'} · Police`;
     const s = new URLSearchParams(location.search).get('s');
     const map = makeMap($('#map'));

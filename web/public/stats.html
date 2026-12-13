@@ -25,7 +25,7 @@
 </head>
 <body>
   <div class="stripe"></div>
-  <header class="topbar"><div id="brand"></div><a class="btn sm saffron" href="/passenger.html">Get a fair fare</a></header>
+  <header class="topbar"><div id="brand"></div><div class="topbar-right"><a class="btn sm saffron" href="/passenger.html">Get a fair fare</a></div></header>
   <main class="wrap stack reveal">
     <div class="hero-data"><span class="eyebrow">Open data · last 30 days · anonymised</span><h1 style="margin-top:8px">How tuk-tuk fares look when everyone sees the meter.</h1>
       <p class="muted" style="max-width:60ch">No passenger data is ever collected. These totals are published so the public, researchers and the fare authority can check the system works.</p></div>
@@ -35,11 +35,12 @@
       <div class="card"><div class="card-head"><h2>Daily rides and average fare</h2></div><div class="days" id="days"></div></div>
     </div>
     <div class="card"><div class="card-head"><h2>Official rates in use</h2><span class="muted small">Set by the fare authority</span></div><div class="table-wrap"><table class="table"><thead><tr><th>Province</th><th>First km</th><th>Each extra km</th><th>5 km ride</th><th>Effective</th></tr></thead><tbody id="rates"></tbody></table></div></div>
-    <footer class="foot"><span>FairRide LK · open source (MIT)</span><nav><a href="/passenger.html">Passenger</a><a href="/driver.html">Drivers</a><a href="/api/trip/public/stats">Raw JSON</a></nav></footer>
+    <p class="small muted" style="margin:0">Raw numbers as JSON: <a href="/api/trip/public/stats">/api/trip/public/stats</a></p>
+    <footer class="foot"></footer>
   </main>
   <script type="module">
-    import { $, api, rs, dateOnly, brandHtml, escapeHtml } from '/assets/common.js';
-    $('#brand').innerHTML = brandHtml('Open data');
+    import { $, api, rs, dateOnly, mountChrome, escapeHtml } from '/assets/common.js';
+    mountChrome({ tag: 'Open data', active: 'stats', back: '/', backLabel: 'Home' });
     const [s, rates] = await Promise.all([api('/api/trip/public/stats'), api('/api/driver/rates')]);
     $('#kpis').innerHTML = [
       ['accent', 'Metered rides', s.trips.toLocaleString('en-LK')],

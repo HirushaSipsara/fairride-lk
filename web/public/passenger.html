@@ -75,10 +75,7 @@
           <p class="muted small" style="margin:10px 0 0" data-i18n="skipDest"></p>
         </div>
 
-        <footer class="foot">
-          <span>Open source · Built for Sri Lanka</span>
-          <nav><a href="/">About</a><a href="/driver.html">For drivers</a><a href="/stats.html">Open data</a></nav>
-        </footer>
+        <footer class="foot"></footer>
       </div>
     </section>
 
@@ -90,10 +87,10 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script type="module">
-    import { $, api, store, icon, rs, t, toast, brandHtml, langSwitchHtml, bindLangSwitch, makeMap, pinIcon, meIcon, scanQr, escapeHtml } from '/assets/common.js';
+    import { $, api, store, icon, rs, t, toast, mountChrome, langSwitchHtml, bindLangSwitch, makeMap, pinIcon, meIcon, scanQr, escapeHtml } from '/assets/common.js';
 
-    $('#brand').innerHTML = brandHtml();
     $('#langBox').innerHTML = langSwitchHtml();
+    mountChrome({ tag: 'Passenger', active: 'passenger', back: '/', backLabel: 'Home' });
     $('#searchIcon').outerHTML = icon.search;
     $('#qrIcon').outerHTML = icon.qr;
     $('#locate').innerHTML = icon.locate;

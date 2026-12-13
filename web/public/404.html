@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f4eee3" />
+  <meta name="robots" content="noindex" />
+  <title>Page not found · FairRide LK</title>
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;600;800&family=Instrument+Sans:wght@400;500;600;700&family=Unbounded:wght@500;700;800&display=swap" />
+  <link rel="stylesheet" href="/assets/app.css" />
+  <style>
+    .nf { text-align: center; padding: clamp(40px, 10vw, 96px) 0 24px; }
+    .nf .code { font: 800 clamp(4.5rem, 20vw, 8rem)/1 var(--f-mono); letter-spacing: -.06em; color: var(--saffron); text-shadow: 0 0 24px rgba(255,176,0,.35); }
+    .nf h1 { margin: 10px 0 10px; }
+    .nf p { color: var(--muted); max-width: 42ch; margin: 0 auto 26px; }
+    .nf .row { justify-content: center; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <div class="stripe"></div>
+  <header class="topbar"><div id="brand"></div></header>
+  <main class="wrap narrow">
+    <section class="nf reveal">
+      <div class="code">404</div>
+      <h1>This road doesn’t go anywhere.</h1>
+      <p>The page you asked for isn’t here. It may have moved, or the link was mistyped.</p>
+      <div class="row">
+        <a class="btn saffron" href="/">Go to the home page</a>
+        <a class="btn ghost" href="/passenger.html">Get a fair fare</a>
+      </div>
+    </section>
+    <footer class="foot"></footer>
+  </main>
+  <script type="module">
+    import { mountChrome } from '/assets/common.js';
+    mountChrome({ tag: 'Page not found', back: '/', backLabel: 'Home' });
+  </script>
+</body>
+</html>

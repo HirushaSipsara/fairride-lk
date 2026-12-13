@@ -66,6 +66,7 @@
           <label class="field"><span>PIN</span><input class="input pin-input" id="lPin" required type="password" inputmode="numeric" autocomplete="current-password" pattern="[0-9]{4,6}" maxlength="6" placeholder="••••" /></label>
           <button class="btn saffron lg block" style="margin-top:18px">Sign in</button>
           <p class="muted small" style="margin:12px 0 0">New driver? <button type="button" class="link" data-tab="register">Register here</button></p>
+          <p class="muted small" style="margin:6px 0 0">Forgot your PIN? Ask the fare authority to reset it.</p>
         </form>
         <form id="signupForm" hidden>
           <label class="field"><span>Full name</span><input class="input" id="name" required autocomplete="name" placeholder="e.g. Sunil Perera" /></label>
@@ -77,7 +78,8 @@
           <label class="field"><span>Choose a 4 to 6 digit PIN</span><input class="input pin-input" id="pin" required type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]{4,6}" maxlength="6" placeholder="••••" /></label>
           <div style="margin-top:16px" id="platePreview"></div>
           <button class="btn saffron lg block" style="margin-top:18px">Register</button>
-          <p class="muted small" style="margin:12px 0 0">Your name, plate and ride totals are shared with the fare authority. Passengers are never asked for personal data.</p>
+          <p class="muted small" style="margin:12px 0 0">Already registered? <button type="button" class="link" data-tab="login">Sign in</button></p>
+          <p class="muted small" style="margin:8px 0 0">Your name, plate and ride totals are shared with the fare authority. Passengers are never asked for personal data.</p>
         </form>
       </div>
     </section>
@@ -122,12 +124,13 @@
         <ul class="list" id="history"></ul>
       </div>
     </section>
+    <footer class="foot"></footer>
   </main>
 
   <script type="module">
-    import { $, api, store, icon, rs, km, when, toast, modal, brandHtml, plateHtml, initials, statusChip, escapeHtml } from '/assets/common.js';
+    import { $, api, store, icon, rs, km, when, toast, modal, mountChrome, plateHtml, initials, statusChip, escapeHtml } from '/assets/common.js';
 
-    $('#brand').innerHTML = brandHtml('Driver');
+    mountChrome({ tag: 'Driver', active: 'driver', back: '/', backLabel: 'Home' });
     $('#bigMark').innerHTML = icon.tuk;
     $('#logout').innerHTML = icon.logout;
 
