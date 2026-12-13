@@ -8,6 +8,16 @@ no passenger account, cash payment as today.
 This is a bare-minimum MVP. Its main job is to be a realistic system for learning DevOps:
 containers, Kubernetes, Helm, CI/CD, GitOps, monitoring and infrastructure as code.
 
+## Documentation
+
+All design and build documentation is in [`docs/`](docs/README.md):
+
+- [Architecture overview](docs/architecture.md): the target system on one page, with a diagram.
+- [Architecture guide (HTML)](docs/architecture.html): the full illustrated guide. Download it and open it in a browser.
+- [Build log](docs/build-log.md): what was built each day and how it was checked.
+- [Decisions](docs/decisions/): why each tool was chosen.
+- [Runbooks](docs/runbooks/): how to deploy, roll back, rotate secrets and restore.
+
 ## Run it
 
 ```bash
@@ -101,17 +111,18 @@ cd services/trip-service && npm install && npm test
 
 ## DevOps roadmap (the real point of this repo)
 
-Work through these in order. Each one leaves something you can demo.
+Two weeks, one working piece per day. Details for each step are in the
+[architecture guide](docs/architecture.html) and progress is in the [build log](docs/build-log.md).
 
-- [ ] **CI:** GitHub Actions workflow: install, test, build all three images, scan with Trivy, push to GHCR.
-- [ ] **Kubernetes basics (kind):** Deployments, Services, ConfigMap, Secret, Ingress for `web`, a StatefulSet (or CloudNativePG) for Postgres, readiness and liveness probes on `/healthz`.
-- [ ] **Helm:** one chart with a sub-chart per service, `values-dev.yaml` and `values-prod.yaml`.
-- [ ] **Argo CD:** GitOps from a `deploy/` folder; image tag bumps by CI.
-- [ ] **Observability:** kube-prometheus-stack, a ServiceMonitor per service, a Grafana dashboard (trips, fares, GPS rejects, latency), one alert (e.g. no trips ended in 1 h), Loki for logs.
-- [ ] **Rocky Linux + kubeadm + Ansible:** provision 3 VMs, build the cluster with an Ansible playbook, deploy the same Helm chart.
-- [ ] **Terraform:** VMs, network, DNS and a bucket for backups on a cloud provider.
-- [ ] **Jenkins:** the same pipeline as a Jenkinsfile, to compare with Actions.
-- [ ] **Hardening:** NetworkPolicy so only trip-service can reach driver-api, secrets from Sealed Secrets or External Secrets, HPA on trip-service, Postgres backups.
+- [ ] **CI with Jenkins (days 1-2):** Jenkins in Docker, multibranch `Jenkinsfile`: test, build all three images, scan with Trivy, push to GHCR.
+- [ ] **Kubernetes on kind (days 3-5):** Deployments, Services, ConfigMap, Secrets, probes, a Postgres StatefulSet, Traefik Ingress, HPA on trip-service.
+- [ ] **Helm (day 6):** one chart with `values-dev.yaml` and `values-prod.yaml`.
+- [ ] **Argo CD (day 7):** GitOps from a separate `fairride-gitops` repo; Jenkins bumps the image tag.
+- [ ] **Observability (days 8-9):** kube-prometheus-stack, ServiceMonitors, a Grafana dashboard, alerts, k6 load test.
+- [ ] **Terraform (day 10):** Rocky Linux VMs and network.
+- [ ] **Ansible + kubeadm (days 11-12):** build the VM cluster and deploy the same chart through Argo CD.
+- [ ] **Hardening (day 13):** NetworkPolicy, Sealed Secrets, Postgres backups; optional GitHub Actions comparison.
+- [ ] **Wrap-up (day 14):** README, diagrams, demo.
 
 ## Licence
 
