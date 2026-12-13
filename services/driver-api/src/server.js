@@ -56,12 +56,42 @@ async function migrate() {
       detail  JSONB,
       at      TIMESTAMPTZ NOT NULL DEFAULT now()
     );
+    ALTER TABLE drivers ADD COLUMN IF NOT EXISTS pin_hash TEXT;
+    CREATE TABLE IF NOT EXISTS driver_sessions (
+      token_hash  TEXT PRIMARY KEY,
+      driver_id   UUID NOT NULL REFERENCES drivers(id),
+      created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
     -- Western Province RPTA rate effective 24 Mar 2026: Rs.110 first km, Rs.90 each extra km.
     INSERT INTO fare_rates (province, first_km_rs, per_km_rs, effective_from)
     VALUES ('Western', 110, 90, '2026-03-24')
     ON CONFLICT (province) DO NOTHING;
   `);
 }
+
+const normPhone = (p) => {
+  let d = String(p || '').replace(/\D/g, '');
+  if (d.startsWith('94') && d.length === 11) d = '0' + d.slice(2);
+  if (d.length === 9) d = '0' + d;
+  return d;
+};
+const hashPin = (pin, salt = crypto.randomBytes(16).toString('hex')) =>
+  `${salt}:${crypto.scryptSync(String(pin), salt, 32).toString('hex')}`;
+const checkPin = (pin, stored) => {
+  if (!stored) return false;
+  const [salt, h] = stored.split(':');
+  const a = Buffer.from(h, 'hex');
+  const b = crypto.scryptSync(String(pin), salt, 32);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+};
+async function newSession(driverId) {
+  const token = crypto.randomBytes(24).toString('base64url');
+  await pool.query('INSERT INTO driver_sessions (token_hash, driver_id) VALUES ($1,$2)', [sha(token), driverId]);
+  return token;
+}
+// Simple brute-force guard: 5 wrong PINs locks that phone for 15 minutes (per instance).
+const failed = new Map();
+const LOCK_MS = 15 * 60 * 1000;
 
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const publicDriver = (d) => d && ({ id: d.id, name: d.name, plate: d.plate_no, province: d.province, status: d.status });
@@ -73,7 +103,12 @@ async function audit(actor, action, detail) {
 async function driverFromSecret(req) {
   const secret = req.headers['x-driver-secret'];
   if (!secret) return null;
-  const { rows } = await pool.query('SELECT * FROM drivers WHERE secret_hash = $1', [sha(String(secret))]);
+  const h = sha(String(secret));
+  const { rows } = await pool.query(
+    `SELECT d.* FROM drivers d JOIN driver_sessions s ON s.driver_id = d.id WHERE s.token_hash = $1
+     UNION ALL SELECT * FROM drivers WHERE secret_hash = $1 LIMIT 1`,
+    [h],
+  );
   return rows[0] || null;
 }
 
@@ -111,18 +146,44 @@ app.get('/metrics', async (req, reply) => {
 
 // ---- drivers ----
 app.post('/drivers', async (req, reply) => {
-  const { name, phone, plate, province } = req.body || {};
+  const { name, phone, plate, province, pin } = req.body || {};
   if (!name || !phone || !plate) return reply.code(400).send({ error: 'name, phone and plate are required' });
+  if (!/^\d{4,6}$/.test(String(pin || ''))) return reply.code(400).send({ error: 'PIN must be 4 to 6 digits' });
+  const ph = normPhone(phone);
+  if (!/^0\d{9}$/.test(ph)) return reply.code(400).send({ error: 'Enter a valid Sri Lankan mobile number' });
+  const dup = await pool.query('SELECT 1 FROM drivers WHERE phone = $1', [ph]);
+  if (dup.rows[0]) return reply.code(409).send({ error: 'This number is already registered. Sign in instead.' });
   const id = crypto.randomUUID();
-  const secret = crypto.randomBytes(24).toString('base64url');
   const { rows } = await pool.query(
-    `INSERT INTO drivers (id, secret_hash, name, phone, plate_no, province)
-     VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
-    [id, sha(secret), String(name).trim(), String(phone).trim(), String(plate).trim().toUpperCase(), province || 'Western'],
+    `INSERT INTO drivers (id, secret_hash, pin_hash, name, phone, plate_no, province)
+     VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
+    [id, sha(crypto.randomBytes(24).toString('hex')), hashPin(pin), String(name).trim(), ph, String(plate).trim().toUpperCase(), province || 'Western'],
   );
+  const secret = await newSession(id);
   driversRegistered.inc();
   await audit(`driver:${id}`, 'driver.register', { plate: rows[0].plate_no });
   return reply.code(201).send({ ...publicDriver(rows[0]), secret });
+});
+
+app.post('/login', async (req, reply) => {
+  const ph = normPhone(req.body?.phone);
+  const f = failed.get(ph);
+  if (f && f.n >= 5 && Date.now() - f.at < LOCK_MS) return reply.code(429).send({ error: 'Too many wrong PINs. Try again in 15 minutes.' });
+  const { rows } = await pool.query('SELECT * FROM drivers WHERE phone = $1', [ph]);
+  const d = rows[0];
+  if (!d || !checkPin(req.body?.pin, d.pin_hash)) {
+    failed.set(ph, { n: (f && Date.now() - f.at < LOCK_MS ? f.n : 0) + 1, at: Date.now() });
+    return reply.code(401).send({ error: 'Wrong phone number or PIN' });
+  }
+  failed.delete(ph);
+  await audit(`driver:${d.id}`, 'driver.login', null);
+  return { ...publicDriver(d), secret: await newSession(d.id) };
+});
+
+app.post('/logout', async (req) => {
+  const secret = req.headers['x-driver-secret'];
+  if (secret) await pool.query('DELETE FROM driver_sessions WHERE token_hash = $1', [sha(String(secret))]);
+  return { ok: true };
 });
 
 app.get('/me', async (req, reply) => {
@@ -204,6 +265,7 @@ app.post('/internal/ride-codes/:code/redeem', { preHandler: requireInternal }, a
   return { driver: publicDriver(d), rate: await rateFor(d.province) };
 });
 
+if (ADMIN_TOKEN === 'change-me-admin') app.log.warn('ADMIN_TOKEN is the default value. Set a strong one in .env.');
 await migrate();
 await app.listen({ port: PORT, host: '0.0.0.0' });
 

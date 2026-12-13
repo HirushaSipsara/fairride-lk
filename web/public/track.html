@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#f4eee3" />
   <title>Live trip · FairRide LK</title>
-  <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;600;800&family=Instrument+Sans:wght@400;500;600;700&family=Noto+Sans+Sinhala:wght@400;600;700&family=Noto+Sans+Tamil:wght@400;600;700&family=Unbounded:wght@500;700;800&display=swap" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="assets/app.css" />
+  <link rel="stylesheet" href="/assets/app.css" />
 </head>
 <body>
   <div class="stripe"></div>
@@ -32,7 +32,7 @@
   </div>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script type="module">
-    import { $, api, icon, rs, dur, t, brandHtml, langSwitchHtml, bindLangSwitch, plateHtml, initials, statusChip, makeMap, pinIcon, tukIcon, escapeHtml } from './assets/common.js';
+    import { $, api, icon, rs, dur, t, brandHtml, langSwitchHtml, bindLangSwitch, plateHtml, initials, statusChip, makeMap, pinIcon, tukIcon, escapeHtml } from '/assets/common.js';
     $('#brand').innerHTML = brandHtml();
     $('#langBox').innerHTML = langSwitchHtml();
     $('#call').innerHTML = `${icon.phone}${'119'} · Police`;

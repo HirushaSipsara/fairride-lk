@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#15130f" />
   <title>Fare authority console · FairRide LK</title>
-  <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;600;800&family=Instrument+Sans:wght@400;500;600;700&family=Unbounded:wght@500;700;800&display=swap" />
-  <link rel="stylesheet" href="assets/app.css" />
+  <link rel="stylesheet" href="/assets/app.css" />
   <style>
     .shell { display: grid; grid-template-columns: 250px 1fr; min-height: calc(100dvh - 6px); }
     .side { background: var(--ink); color: var(--paper); padding: 20px 14px; position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 22px; }
@@ -73,7 +73,7 @@
         <a href="#feedback" data-p="feedback"><span data-ic="chat"></span><span class="lbl">Feedback</span></a>
       </nav>
       <div class="side-foot">
-        <a href="stats.html" style="color:#cfc6b5">Public open data →</a><br />
+        <a href="/stats.html" style="color:#cfc6b5">Public open data →</a><br />
         <button class="link" id="signout" style="margin-top:8px;color:#cfc6b5">Sign out</button>
       </div>
     </aside>
@@ -135,7 +135,7 @@
   </div>
 
   <script type="module">
-    import { $, $$, api, icon, rs, km, when, dateOnly, toast, modal, brandHtml, plateHtml, initials, statusChip, escapeHtml } from './assets/common.js';
+    import { $, $$, api, icon, rs, km, when, dateOnly, toast, modal, brandHtml, plateHtml, initials, statusChip, escapeHtml } from '/assets/common.js';
 
     $('#loginBrand').innerHTML = brandHtml('Fare authority');
     $('#sideBrand').innerHTML = brandHtml('Fare authority');

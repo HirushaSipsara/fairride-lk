@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#f4eee3" />
   <title>Open data · FairRide LK</title>
-  <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;600;800&family=Instrument+Sans:wght@400;500;600;700&family=Unbounded:wght@500;700;800&display=swap" />
-  <link rel="stylesheet" href="assets/app.css" />
+  <link rel="stylesheet" href="/assets/app.css" />
   <style>
     .bars { display: grid; grid-template-columns: repeat(24, 1fr); gap: 4px; align-items: end; height: 180px; margin-top: 10px; }
     .bars i { display: block; background: var(--ink); border-radius: 4px 4px 0 0; min-height: 3px; position: relative; transition: height .6s var(--ease); }
@@ -25,7 +25,7 @@
 </head>
 <body>
   <div class="stripe"></div>
-  <header class="topbar"><div id="brand"></div><a class="btn sm saffron" href="/">Get a fair fare</a></header>
+  <header class="topbar"><div id="brand"></div><a class="btn sm saffron" href="/passenger.html">Get a fair fare</a></header>
   <main class="wrap stack reveal">
     <div class="hero-data"><span class="eyebrow">Open data · last 30 days · anonymised</span><h1 style="margin-top:8px">How tuk-tuk fares look when everyone sees the meter.</h1>
       <p class="muted" style="max-width:60ch">No passenger data is ever collected. These totals are published so the public, researchers and the fare authority can check the system works.</p></div>
@@ -35,10 +35,10 @@
       <div class="card"><div class="card-head"><h2>Daily rides and average fare</h2></div><div class="days" id="days"></div></div>
     </div>
     <div class="card"><div class="card-head"><h2>Official rates in use</h2><span class="muted small">Set by the fare authority</span></div><div class="table-wrap"><table class="table"><thead><tr><th>Province</th><th>First km</th><th>Each extra km</th><th>5 km ride</th><th>Effective</th></tr></thead><tbody id="rates"></tbody></table></div></div>
-    <footer class="foot"><span>FairRide LK · open source (MIT)</span><nav><a href="/">Passenger</a><a href="driver.html">Drivers</a><a href="admin.html">Fare authority</a><a href="/api/trip/public/stats">Raw JSON</a></nav></footer>
+    <footer class="foot"><span>FairRide LK · open source (MIT)</span><nav><a href="/passenger.html">Passenger</a><a href="/driver.html">Drivers</a><a href="/api/trip/public/stats">Raw JSON</a></nav></footer>
   </main>
   <script type="module">
-    import { $, api, rs, dateOnly, brandHtml, escapeHtml } from './assets/common.js';
+    import { $, api, rs, dateOnly, brandHtml, escapeHtml } from '/assets/common.js';
     $('#brand').innerHTML = brandHtml('Open data');
     const [s, rates] = await Promise.all([api('/api/trip/public/stats'), api('/api/driver/rates')]);
     $('#kpis').innerHTML = [

@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f4eee3" />
+  <title>FairRide LK · Fair tuk-tuk fares</title>
+  <meta name="description" content="Official government rates on one GPS meter that you and your tuk-tuk driver both see." />
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;600;800&family=Instrument+Sans:wght@400;500;600;700&family=Noto+Sans+Sinhala:wght@400;600;700&family=Noto+Sans+Tamil:wght@400;600;700&family=Unbounded:wght@500;700;800&display=swap" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="/assets/app.css" />
+  <style>
+    .hero h1 { margin: 10px 0 10px; }
+    .hero h1 em { font-style: normal; color: var(--maroon); position: relative; white-space: nowrap; }
+    .hero h1 em::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0.04em; height: 0.22em; background: var(--saffron); z-index: -1; border-radius: 3px; }
+    .hero p { margin: 0; color: var(--muted); max-width: 40ch; }
+    .scan-card { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+    .scan-card .muted { color: #b7ad9b; }
+    .scan-card .input { background: var(--ink-2); border-color: var(--ink-4); color: #fff; }
+    .scan-card .input:focus { border-color: var(--saffron); }
+    .locate-btn { position: absolute; right: 12px; top: 12px; z-index: 500; box-shadow: var(--shadow); }
+    .map-badge { position: absolute; left: 12px; top: 12px; z-index: 500; }
+  </style>
+</head>
+<body>
+  <div class="stripe"></div>
+  <header class="topbar">
+    <div id="brand"></div>
+    <div class="topbar-right" id="langBox"></div>
+  </header>
+
+  <div class="split">
+    <section class="split-sheet">
+      <div class="stack reveal" style="max-width:460px">
+        <div class="hero">
+          <span class="chip dark"><span class="dot"></span>Western Province · RPTA rates</span>
+          <h1 data-i18n="heroTitle">Pay the fair fare.</h1>
+          <p data-i18n="heroSub"></p>
+        </div>
+
+        <ol class="steps" id="steps" style="margin-top:22px">
+          <li class="on now" data-i18n="stepWhere"></li>
+          <li data-i18n="stepScan"></li>
+          <li data-i18n="stepRide"></li>
+        </ol>
+
+        <div class="card">
+          <h2 data-i18n="whereTo" style="margin-bottom:12px"></h2>
+          <form id="searchForm" class="input-icon" autocomplete="off">
+            <span id="searchIcon"></span>
+            <input class="input" id="q" type="search" data-i18n-ph="searchPh" enterkeyhint="search" />
+          </form>
+          <div class="results" id="results"></div>
+          <p class="muted small" style="margin:10px 0 0" data-i18n="orTap"></p>
+        </div>
+
+        <div id="estimate" hidden></div>
+
+        <div class="card scan-card">
+          <div class="row between" style="align-items:flex-start">
+            <div>
+              <h2 data-i18n="scanNext"></h2>
+              <p class="muted small" style="margin:6px 0 14px" data-i18n="scanNextSub"></p>
+            </div>
+          </div>
+          <button class="btn saffron lg block" id="scanBtn"><span id="qrIcon"></span><span data-i18n="scanBtn"></span></button>
+          <p class="muted small" id="noScanner" hidden style="margin:10px 0 0" data-i18n="noScanner"></p>
+          <form class="row" id="codeForm" style="margin-top:14px">
+            <input class="input code grow" id="code" maxlength="12" autocapitalize="characters" spellcheck="false" placeholder="A1B2C3D4E5" aria-label="Ride code" />
+            <button class="btn" style="--bg:var(--paper);--fg:var(--ink)" data-i18n="connect"></button>
+          </form>
+          <p class="muted small" style="margin:10px 0 0" data-i18n="skipDest"></p>
+        </div>
+
+        <footer class="foot">
+          <span>Open source · Built for Sri Lanka</span>
+          <nav><a href="/">About</a><a href="/driver.html">For drivers</a><a href="/stats.html">Open data</a></nav>
+        </footer>
+      </div>
+    </section>
+
+    <section class="split-map">
+      <div id="map" class="map"></div>
+      <button class="icon-btn locate-btn" id="locate" aria-label="Use my location"></button>
+    </section>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script type="module">
+    import { $, api, store, icon, rs, t, toast, brandHtml, langSwitchHtml, bindLangSwitch, makeMap, pinIcon, meIcon, scanQr, escapeHtml } from '/assets/common.js';
+
+    $('#brand').innerHTML = brandHtml();
+    $('#langBox').innerHTML = langSwitchHtml();
+    $('#searchIcon').outerHTML = icon.search;
+    $('#qrIcon').outerHTML = icon.qr;
+    $('#locate').innerHTML = icon.locate;
+
+    let here = null, destMarker = null, routeLine = null, meMarker = null, plan = store.get('plan'), lastEst = null;
+    const map = makeMap($('#map'));
+
+    function locate(pan = true) {
+      navigator.geolocation?.getCurrentPosition((p) => {
+        here = { lat: p.coords.latitude, lng: p.coords.longitude };
+        if (map) {
+          meMarker?.remove();
+          meMarker = L.marker([here.lat, here.lng], { icon: meIcon() }).addTo(map);
+          if (pan && !destMarker) map.setView([here.lat, here.lng], 15);
+        }
+      }, () => {}, { enableHighAccuracy: true, timeout: 8000 });
+    }
+    locate();
+    $('#locate').onclick = () => locate(true);
+
+    // ---- search (OpenStreetMap Nominatim) ----
+    let searchTimer;
+    async function search(q) {
+      if (q.length < 3) { $('#results').innerHTML = ''; return; }
+      const near = here || (map ? map.getCenter() : { lat: 6.93, lng: 79.86 });
+      const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&countrycodes=lk&accept-language=${document.documentElement.lang}&viewbox=${near.lng - 0.4},${near.lat + 0.4},${near.lng + 0.4},${near.lat - 0.4}&q=${encodeURIComponent(q)}`;
+      const list = await fetch(url).then((r) => r.json()).catch(() => []);
+      $('#results').innerHTML = '';
+      for (const p of list) {
+        const parts = p.display_name.split(',');
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'result';
+        b.innerHTML = `${icon.pin}<span><b>${escapeHtml(p.name || parts[0])}</b><small>${escapeHtml(parts.slice(1, 4).join(',').trim())}</small></span>`;
+        b.onclick = () => { $('#results').innerHTML = ''; $('#q').value = p.name || parts[0]; setDestination({ name: p.name || parts[0], lat: +p.lat, lng: +p.lon }); };
+        $('#results').append(b);
+      }
+      if (!list.length) $('#results').innerHTML = '<p class="muted small" style="margin:6px 2px">No places found.</p>';
+    }
+    $('#q').addEventListener('input', (e) => { clearTimeout(searchTimer); searchTimer = setTimeout(() => search(e.target.value.trim()), 450); });
+    $('#searchForm').onsubmit = (e) => { e.preventDefault(); search($('#q').value.trim()); };
+    map?.on('click', (e) => setDestination({ name: `Pinned point (${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)})`, lat: e.latlng.lat, lng: e.latlng.lng }));
+
+    // ---- route + estimate ----
+    async function setDestination(dest) {
+      if (!map) return;
+      destMarker?.remove(); routeLine?.remove();
+      destMarker = L.marker([dest.lat, dest.lng], { icon: pinIcon() }).addTo(map);
+      const from = here || map.getCenter();
+      let kmVal = null;
+      $('#estimate').hidden = false;
+      $('#estimate').innerHTML = '<div class="ticket"><div class="skel" style="height:18px;width:40%;opacity:.3"></div><div class="skel" style="height:46px;width:70%;margin-top:10px;opacity:.3"></div></div>';
+      try {
+        const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${from.lng},${from.lat};${dest.lng},${dest.lat}?overview=full&geometries=geojson`).then((x) => x.json());
+        const route = r.routes?.[0];
+        if (route) {
+          kmVal = route.distance / 1000;
+          routeLine = L.geoJSON(route.geometry, { style: { color: '#15130f', weight: 6, opacity: 0.9 } }).addTo(map);
+          L.geoJSON(route.geometry, { style: { color: '#ffb000', weight: 3, dashArray: '1 8', lineCap: 'round' } }).addTo(routeLine);
+        }
+      } catch {}
+      if (kmVal == null) kmVal = (map.distance([from.lat, from.lng], [dest.lat, dest.lng]) * 1.3) / 1000;
+      const bounds = L.latLngBounds([[from.lat, from.lng], [dest.lat, dest.lng]]);
+      map.fitBounds(bounds, { padding: [50, 50] });
+      try {
+        lastEst = { ...(await api(`/api/trip/estimate?km=${kmVal.toFixed(2)}`)), dest, from: here ? 'here' : 'centre' };
+        plan = { destination: dest, estimateKm: Number(kmVal.toFixed(2)) };
+        store.set('plan', plan);
+        renderEstimate();
+      } catch (e) { $('#estimate').hidden = true; toast(e.message, 'err'); }
+    }
+
+    function renderEstimate() {
+      if (!lastEst) return;
+      const e = lastEst;
+      $('#estimate').innerHTML = `
+        <div class="ticket">
+          <div class="row between"><span class="eyebrow" style="color:#b7ad9b">${t('estFare')}</span><span class="chip saffron">${e.km.toFixed(1)} km ${t('byRoad')}</span></div>
+          <div class="amount num" style="margin-top:6px">${rs(e.fareRs)}</div>
+          <div class="muted small" style="margin-top:2px">${t('to')}: <b style="color:#fff">${escapeHtml(e.dest.name)}</b> · ${t(e.from === 'here' ? 'fromHere' : 'fromCentre')}</div>
+          <div class="cut"></div>
+          <div class="row between small"><span class="muted">${t('officialRate')}</span><span class="num">${rs(e.rate.firstKmRs)} + ${rs(e.rate.perKmRs)}/km</span></div>
+        </div>`;
+      $$steps(1);
+    }
+    function $$steps(n) { [...$('#steps').children].forEach((li, i) => { li.classList.toggle('on', i <= n); li.classList.toggle('now', i === n); }); }
+
+    // ---- connect to the driver ----
+    function goCode(raw) {
+      let c = String(raw || '').trim();
+      try { const u = new URL(c); c = u.searchParams.get('c') || c; } catch {}
+      c = c.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (c.length < 6) return toast('Enter the code shown under the QR.', 'err');
+      location.href = `ride.html?c=${encodeURIComponent(c)}`;
+    }
+    $('#codeForm').onsubmit = (e) => { e.preventDefault(); goCode($('#code').value); };
+    $('#scanBtn').onclick = async () => {
+      if (!('BarcodeDetector' in window)) { $('#noScanner').hidden = false; $('#code').focus(); return; }
+      const raw = await scanQr();
+      if (raw) goCode(raw);
+    };
+
+    bindLangSwitch(renderEstimate);
+    if (plan?.destination) setTimeout(() => setDestination(plan.destination), 300);
+  </script>
+</body>
+</html>

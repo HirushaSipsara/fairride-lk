@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#f4eee3" />
   <title>Your ride · FairRide LK</title>
-  <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;600;800&family=Instrument+Sans:wght@400;500;600;700&family=Noto+Sans+Sinhala:wght@400;600;700&family=Noto+Sans+Tamil:wght@400;600;700&family=Unbounded:wght@500;700;800&display=swap" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="assets/app.css" />
+  <link rel="stylesheet" href="/assets/app.css" />
   <style>
     .ride-grid { display: grid; gap: 16px; grid-template-columns: 1fr; }
     @media (min-width: 960px) { .ride-grid { grid-template-columns: 430px 1fr; align-items: start; } .ride-side { position: sticky; top: 90px; } .ride-grid .map { height: calc(100dvh - 140px); } }
@@ -86,7 +86,7 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script type="module">
-    import { $, api, store, icon, rs, fmtRs, km, dur, t, toast, modal, copyText, brandHtml, langSwitchHtml, bindLangSwitch, plateHtml, initials, statusChip, makeMap, pinIcon, tukIcon, escapeHtml } from './assets/common.js';
+    import { $, api, store, icon, rs, fmtRs, km, dur, t, toast, modal, copyText, brandHtml, langSwitchHtml, bindLangSwitch, plateHtml, initials, statusChip, makeMap, pinIcon, tukIcon, escapeHtml } from '/assets/common.js';
 
     $('#brand').innerHTML = brandHtml();
     $('#langBox').innerHTML = langSwitchHtml();
@@ -98,7 +98,7 @@
 
     function showError(title, msg) {
       $('#error').hidden = false;
-      $('#error').innerHTML = `<div style="font-size:42px">🛺</div><h2 style="margin:8px 0">${escapeHtml(title)}</h2><p class="muted">${escapeHtml(msg)}</p><a class="btn saffron block" href="/">${t('newRide')}</a>`;
+      $('#error').innerHTML = `<div style="font-size:42px">🛺</div><h2 style="margin:8px 0">${escapeHtml(title)}</h2><p class="muted">${escapeHtml(msg)}</p><a class="btn saffron block" href="/passenger.html">${t('newRide')}</a>`;
     }
 
     async function connect() {

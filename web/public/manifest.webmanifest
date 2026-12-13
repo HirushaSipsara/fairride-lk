@@ -2,7 +2,7 @@
   "name": "FairRide LK",
   "short_name": "FairRide",
   "description": "Fair tuk-tuk fares on one shared GPS meter.",
-  "start_url": "/",
+  "start_url": "/passenger.html",
   "display": "standalone",
   "background_color": "#f4eee3",
   "theme_color": "#15130f",
