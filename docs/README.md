@@ -3,6 +3,9 @@
 Everything about how FairRide LK is built, shipped and run. The app is small on purpose;
 these docs show the DevOps work around it, step by step, with the reasons behind each choice.
 
+> FairRide LK is [Hirusha Sipsara](https://github.com/HirushaSipsara)'s own idea, built by prompting and directing
+> [Claude Code](https://claude.com/claude-code). Open source under the [MIT License](../LICENSE).
+
 | Document | What it covers |
 | --- | --- |
 | [Architecture overview](architecture.md) | The target system on one page: diagram, components, CI/CD and GitOps flow. Renders on GitHub. |
