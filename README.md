@@ -16,7 +16,7 @@
 >
 > **Open source:** released under the [MIT License](LICENSE). You are free to use, change and share it.
 >
-> **Author:** Hirusha Sipsara ([@HirushaSipsara](https://github.com/HirushaSipsara))
+> **Author:** Meetthage Hirusha Sipsara Silva ([@HirushaSipsara](https://github.com/HirushaSipsara))
 
 A fair-fare meter for Sri Lankan tuk-tuks. The passenger picks a destination and sees an
 estimated fare, scans a one-time QR on the driver's phone, and both phones show the same
@@ -144,5 +144,5 @@ Two weeks, one working piece per day. Details for each step are in the
 
 ## Licence
 
-Open source under the [MIT License](LICENSE). Copyright (c) 2026 Hirusha Sipsara.
-Idea, product design and DevOps by [Hirusha Sipsara](https://github.com/HirushaSipsara); code written with Claude Code under their direction.
+Open source under the [MIT License](LICENSE). Copyright (c) 2026 Meetthage Hirusha Sipsara Silva.
+Idea, product design and DevOps by [Meetthage Hirusha Sipsara Silva](https://github.com/HirushaSipsara); code written with Claude Code under their direction.
