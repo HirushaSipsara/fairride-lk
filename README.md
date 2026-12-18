@@ -2,7 +2,6 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Open source](https://img.shields.io/badge/open%20source-yes-brightgreen.svg)](https://github.com/HirushaSipsara/fairride-lk)
-[![Built with Claude Code](https://img.shields.io/badge/built%20with-Claude%20Code-d97757.svg)](https://claude.com/claude-code)
 
 > **About this project**
 >
@@ -10,9 +9,8 @@
 > often guessed or bargained, and tourists and locals regularly overpay. With FairRide LK the passenger
 > scans a QR on the driver's phone and both see the same GPS meter, priced by the official public rate.
 >
-> **How it was built:** I designed the product, the ride flow and the DevOps plan, and I built the code by
-> prompting and directing [Claude Code](https://claude.com/claude-code), Anthropic's AI coding agent.
-> I decided what to build, reviewed and tested every change, and I run and deploy it myself.
+> **What I did:** I designed the product, the ride flow and the DevOps plan. I decided what to build,
+> reviewed and tested every change, and I run and deploy it myself.
 >
 > **Open source:** released under the [MIT License](LICENSE). You are free to use, change and share it.
 >
@@ -145,4 +143,4 @@ Two weeks, one working piece per day. Details for each step are in the
 ## Licence
 
 Open source under the [MIT License](LICENSE). Copyright (c) 2026 Meetthage Hirusha Sipsara Silva.
-Idea, product design and DevOps by [Meetthage Hirusha Sipsara Silva](https://github.com/HirushaSipsara); code written with Claude Code under their direction.
+Idea, product design and DevOps by [Meetthage Hirusha Sipsara Silva](https://github.com/HirushaSipsara).
