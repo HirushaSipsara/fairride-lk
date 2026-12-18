@@ -1,0 +1,19 @@
+name: fairride-ci
+
+services:
+  jenkins:
+    build: .
+    image: fairride-jenkins:2.580.3
+    container_name: jenkins
+    restart: unless-stopped
+    ports:
+      - "8090:8080"            # PC port 8090 -> Jenkins port 8080
+    volumes:
+      - jenkins_home:/var/jenkins_home              # all Jenkins data
+      - /var/run/docker.sock:/var/run/docker.sock   # use the PC's Docker engine
+    environment:
+      TZ: Asia/Colombo
+      JAVA_OPTS: -Duser.timezone=Asia/Colombo
+
+volumes:
+  jenkins_home:

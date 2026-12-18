@@ -5,7 +5,7 @@ Step-by-step guides for operating FairRide LK. Each runbook is written when the 
 | Runbook | Written on |
 | --- | --- |
 | Run the app locally with Docker Compose (see the main README) | Done |
-| Start Jenkins and run the pipeline | Day 1 |
+| [Start, upgrade, back up and restore Jenkins](jenkins.md) | Day 1 |
 | Create the kind cluster and deploy | Day 3 |
 | Deploy a new version and promote dev to prod | Day 7 |
 | Roll back a bad release | Day 7 |
