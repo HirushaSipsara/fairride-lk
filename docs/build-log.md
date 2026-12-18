@@ -4,7 +4,7 @@ One entry per working day. Fill in **Done**, **How I checked** and **Evidence** 
 
 | Day | Goal | Status | Evidence |
 | --- | --- | --- | --- |
-| 1 | Jenkins in Docker, first pipeline: test and build | Guide written, labs next | [Jenkins guide](guides/jenkins-days-1-2.md) |
+| 1 | Jenkins in Docker, first pipeline: test and build | In progress: Jenkins files on branch `ci/jenkins` | [Day 1 guide (PDF)](guides/jenkins-day1-guide.pdf) |
 | 2 | Trivy scan, credentials, push to GHCR | Guide written, labs next | [Jenkins guide](guides/jenkins-days-1-2.md) |
 | 3 | kind cluster and first manifests | Not started | |
 | 4 | ConfigMaps, Secrets, probes, Postgres StatefulSet | Not started | |
@@ -32,6 +32,16 @@ that tests, builds, scans with Trivy and pushes to GHCR.
 from their release pages; GHCR needs a classic token (GitHub Packages docs).
 **Problems:** none yet. Lab results go in the Day 1 and Day 2 entries below.
 **Evidence:** this commit.
+
+### Day 1: Jenkins in Docker, first pipeline (in progress)
+
+**Done:** added `ci/jenkins/Dockerfile` (Jenkins LTS 2.580.3 + Docker CLI + 8 plugins as code),
+`ci/jenkins/docker-compose.yml` (port 8090, `jenkins_home` volume, Docker socket), a `Jenkinsfile`
+with Tag, Test and Build stages and `pollSCM` every 2 minutes, `.gitattributes` for LF line
+endings, the [Jenkins runbook](runbooks/jenkins.md) and the [Day 1 guide (PDF)](guides/jenkins-day1-guide.pdf).
+**How I checked:** to fill in after the first builds (stage view, `docker images`, "Started by an SCM change").
+**Problems:** `docker exec jenkins docker ps` failed with `permission denied ... /var/run/docker.sock`. On Docker Desktop the socket is `srw-rw---- root:root` (gid 0) and the `jenkins` user (uid 1000) is not in group 0. Fix: `group_add: ["0"]` in `ci/jenkins/docker-compose.yml` (no need to run Jenkins as root). Checked: Jenkins 2.580.3 up, Docker client 29.10.2 / engine 29.1.3 reachable from Jenkins, `node:24-alpine` = v24.24.0.
+**Evidence:** to add: `docs/images/day1-pipeline.png`, link to the first green build.
 
 ## Entry template
 
