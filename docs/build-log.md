@@ -4,8 +4,8 @@ One entry per working day. Fill in **Done**, **How I checked** and **Evidence** 
 
 | Day | Goal | Status | Evidence |
 | --- | --- | --- | --- |
-| 1 | Jenkins in Docker, first pipeline: test and build | Not started | |
-| 2 | Trivy scan, credentials, push to GHCR | Not started | |
+| 1 | Jenkins in Docker, first pipeline: test and build | Guide written, labs next | [Jenkins guide](guides/jenkins-days-1-2.md) |
+| 2 | Trivy scan, credentials, push to GHCR | Guide written, labs next | [Jenkins guide](guides/jenkins-days-1-2.md) |
 | 3 | kind cluster and first manifests | Not started | |
 | 4 | ConfigMaps, Secrets, probes, Postgres StatefulSet | Not started | |
 | 5 | Traefik Ingress, metrics-server, HPA | Not started | |
@@ -18,6 +18,20 @@ One entry per working day. Fill in **Done**, **How I checked** and **Evidence** 
 | 12 | Bootstrap the VM cluster from Git | Not started | |
 | 13 | Hardening, plus an optional GitHub Actions comparison | Not started | |
 | 14 | README, diagram, CV bullets, demo | Not started | |
+
+## Entries
+
+### Day 1–2 prep: Jenkins learning guide (14 Dec 2026)
+
+**Done:** wrote [guides/jenkins-days-1-2.md](guides/jenkins-days-1-2.md): Jenkins concepts
+(controller, agents, jobs, Jenkinsfile, credentials, plugins, multibranch, pollSCM) mapped to
+GitHub Actions, then 11 labs from Jenkins in Docker on port 8090 to a multibranch pipeline
+that tests, builds, scans with Trivy and pushes to GHCR.
+**How I checked:** guide matches [architecture.md](architecture.md) and
+[ADR 0001](decisions/0001-jenkins-as-main-ci.md); Jenkins LTS 2.580.3 and Trivy 0.76.1 pinned
+from their release pages; GHCR needs a classic token (GitHub Packages docs).
+**Problems:** none yet. Lab results go in the Day 1 and Day 2 entries below.
+**Evidence:** this commit.
 
 ## Entry template
 
