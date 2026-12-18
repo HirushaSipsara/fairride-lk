@@ -6,6 +6,8 @@ services:
     image: fairride-jenkins:2.580.3
     container_name: jenkins
     restart: unless-stopped
+    group_add:
+      - "0"                  # docker.sock on Docker Desktop is root:root 660
     ports:
       - "8090:8080"            # PC port 8090 -> Jenkins port 8080
     volumes:

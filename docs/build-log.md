@@ -40,7 +40,7 @@ from their release pages; GHCR needs a classic token (GitHub Packages docs).
 with Tag, Test and Build stages and `pollSCM` every 2 minutes, `.gitattributes` for LF line
 endings, the [Jenkins runbook](runbooks/jenkins.md) and the [Day 1 guide (PDF)](guides/jenkins-day1-guide.pdf).
 **How I checked:** to fill in after the first builds (stage view, `docker images`, "Started by an SCM change").
-**Problems:** to fill in.
+**Problems:** `docker exec jenkins docker ps` failed with `permission denied ... /var/run/docker.sock`. On Docker Desktop the socket is `srw-rw---- root:root` (gid 0) and the `jenkins` user (uid 1000) is not in group 0. Fix: `group_add: ["0"]` in `ci/jenkins/docker-compose.yml` (no need to run Jenkins as root). Checked: Jenkins 2.580.3 up, Docker client 29.10.2 / engine 29.1.3 reachable from Jenkins, `node:24-alpine` = v24.24.0.
 **Evidence:** to add: `docs/images/day1-pipeline.png`, link to the first green build.
 
 ## Entry template
