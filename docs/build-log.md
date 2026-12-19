@@ -68,7 +68,7 @@ brand-new `fairride-web` package; a re-run (#9, Restart from Stage) pushed all t
 and scans failed with `UnknownHostException: api.github.com` from the Clash VPN DNS on the PC; quit
 Clash before important builds. (4) Jenkins URL was unset (`unconfigured-jenkins-location` in GitHub
 check links); set it under Manage Jenkins → System.
-**Evidence:** PR #8; `main` build #9; packages at https://github.com/HirushaSipsara?tab=packages; screenshot to add as `docs/images/day2-ghcr-packages.png`.
+**Evidence:** PR #8; `main` build #9; packages at https://github.com/HirushaSipsara?tab=packages; ![GHCR packages](images/day2-ghcr-packages.png)
 
 ## Entry template
 
