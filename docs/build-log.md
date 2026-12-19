@@ -6,7 +6,7 @@ One entry per working day. Fill in **Done**, **How I checked** and **Evidence** 
 | --- | --- | --- | --- |
 | 1 | Jenkins in Docker, first pipeline: test and build | Done | PR #5, first green builds on `main` and `ci/jenkins` |
 | 2 | Trivy scan, credentials, push to GHCR | Done | [Day 2 guide (PDF)](guides/jenkins-day2-guide.pdf), [ADR 0006](decisions/0006-trivy-gate.md) |
-| 3 | kind cluster and first manifests | In progress | [Day 3 guide (PDF)](guides/k8s-day3-guide.pdf), [ADR 0007](decisions/0007-kind-and-plain-manifests.md) |
+| 3 | kind cluster and first manifests | Done | [Day 3 guide (PDF)](guides/k8s-day3-guide.pdf), [ADR 0007](decisions/0007-kind-and-plain-manifests.md) |
 | 4 | ConfigMaps, Secrets, probes, Postgres StatefulSet | Not started | |
 | 5 | Traefik Ingress, metrics-server, HPA | Not started | |
 | 6 | Helm chart with dev and prod values | Not started | |
@@ -69,6 +69,45 @@ and scans failed with `UnknownHostException: api.github.com` from the Clash VPN 
 Clash before important builds. (4) Jenkins URL was unset (`unconfigured-jenkins-location` in GitHub
 check links); set it under Manage Jenkins → System.
 **Evidence:** PR #8; `main` build #9; packages at https://github.com/HirushaSipsara?tab=packages; ![GHCR packages](images/day2-ghcr-packages.png)
+
+### Day 3: kind cluster and first manifests (19 Dec 2026)
+
+**Done:** FairRide now runs on a local Kubernetes cluster called `fairride` (kind v0.33.0, Kubernetes
+v1.37.0, kubectl v1.34.1): 1 control plane and 2 workers. The files in `k8s/` start 7 pods (2 web,
+2 driver-api, 2 trip-service, 1 Postgres) and 4 Services. The image tag is set in one place,
+`k8s/kustomization.yaml`, and is now `sha-d9bbea5`, the `main` build #12 on Jenkins.
+[ADR 0007](decisions/0007-kind-and-plain-manifests.md) explains why kind and plain manifests, and the
+[kind runbook](runbooks/kind.md) has the daily commands.
+**How I checked:** loaded the 3 images with `kind load docker-image` and ran `kubectl apply -k k8s`. All 3 nodes
+were `Ready` and all 7 pods `Running` 1/1 in under a minute. Through `port-forward` on port 8080, the home
+page, `/healthz`, `/api/driver/healthz`, `/api/trip/healthz` and `/api/driver/rates` all returned 200. Then I
+broke things on purpose:
+
+- **Deleted both web pods:** two new ones were running about 2 seconds later. The port-forward stopped,
+  because it was tied to one of the old pods, so I started it again.
+- **Scaled trip-service from 2 to 4:** the new pods were up in about 1 second. Then I scaled back to 2.
+- **Rolling update and undo of driver-api:** both finished in a few seconds, but not with zero downtime.
+  I called the API the whole time and 8 of 112 calls failed (6 were 502, 2 got no answer).
+- **Deleted the Postgres pod:** the new database was empty, with no tables. Restarting driver-api and
+  trip-service created the tables and the default rates again. I did it a second time without restarting
+  anything by hand: driver-api crashed and the rates page gave 502, then Kubernetes restarted the pods and the
+  rates were back in about 20 seconds. Saved data, such as registered drivers, would still be lost.
+
+**Problems:** (1) driver-api and trip-service each restarted 3 times on the first start with
+`ECONNREFUSED` on port 5432, because Postgres was not ready yet. Kubernetes kept restarting them until it
+worked. (2) The failed calls during the rolling update: the likely cause is that there are no readiness probes yet, so a
+new pod can get traffic before the app is listening. Probes come on Day 4. (3) Postgres uses `emptyDir`, so its data
+goes away with the pod. Day 4 moves it to a StatefulSet with a real disk. (4) The web image had Docker's DNS address
+(`127.0.0.11`) fixed in the nginx config, which does not exist in Kubernetes. It was changed in PR #10, before
+this deploy. (5) `git pull` stopped because an untracked copy of the Day 1 PDF was in the way. It was the same as the
+one in Git, so adding it with `git add` let the pull finish. (6) The first Jenkins build of PR #11 failed
+with `Could not resolve host: github.com`. Clash was running on the PC, and it has caused this DNS error before. A few
+minutes later the same lookup worked, so a new build was enough.
+**Evidence:** PR #10; `main` build #12; the pods and the app before the break tests:
+
+![Nodes and pods](images/day3-pods.png)
+
+![FairRide running on kind](images/day3-app.png)
 
 ## Entry template
 
