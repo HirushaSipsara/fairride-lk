@@ -1,0 +1,18 @@
+# One command applies everything:  kubectl apply -k k8s
+# The image tag lives here, in one place. Change it after each new main build on Jenkins.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - postgres-init.yaml
+  - postgres.yaml
+  - driver-api.yaml
+  - trip-service.yaml
+  - web.yaml
+images:
+  - name: ghcr.io/hirushasipsara/fairride-driver-api
+    newTag: sha-0000000
+  - name: ghcr.io/hirushasipsara/fairride-trip-service
+    newTag: sha-0000000
+  - name: ghcr.io/hirushasipsara/fairride-web
+    newTag: sha-0000000

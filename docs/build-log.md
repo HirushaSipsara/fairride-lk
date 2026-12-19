@@ -6,7 +6,7 @@ One entry per working day. Fill in **Done**, **How I checked** and **Evidence** 
 | --- | --- | --- | --- |
 | 1 | Jenkins in Docker, first pipeline: test and build | Done | PR #5, first green builds on `main` and `ci/jenkins` |
 | 2 | Trivy scan, credentials, push to GHCR | Done | [Day 2 guide (PDF)](guides/jenkins-day2-guide.pdf), [ADR 0006](decisions/0006-trivy-gate.md) |
-| 3 | kind cluster and first manifests | Not started | |
+| 3 | kind cluster and first manifests | In progress | [Day 3 guide (PDF)](guides/k8s-day3-guide.pdf), [ADR 0007](decisions/0007-kind-and-plain-manifests.md) |
 | 4 | ConfigMaps, Secrets, probes, Postgres StatefulSet | Not started | |
 | 5 | Traefik Ingress, metrics-server, HPA | Not started | |
 | 6 | Helm chart with dev and prod values | Not started | |

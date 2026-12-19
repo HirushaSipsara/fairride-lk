@@ -1,0 +1,5 @@
+# A namespace is a folder inside the cluster. Everything for the app lives in "fairride".
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: fairride

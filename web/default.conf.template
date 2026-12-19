@@ -8,10 +8,13 @@ server {
   # Relative redirects, so /authority -> /authority/ keeps the host port (e.g. :3000).
   error_page 404 /404.html;
 
-  # Docker's internal DNS, so nginx starts even if a service is still booting.
-  resolver 127.0.0.11 valid=10s;
-  set $driver_api http://driver-api:3001;
-  set $trip_service http://trip-service:3002;
+  # Find the services at request time, so nginx starts even if one is still booting.
+  # NGINX_LOCAL_RESOLVERS comes from /etc/resolv.conf at start (Compose or Kubernetes DNS).
+  # nginx ignores DNS search domains, so Kubernetes sets full names in the two HOST values.
+  # Defaults for Compose are in the Dockerfile.
+  resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;
+  set $driver_api http://${DRIVER_API_HOST}:3001;
+  set $trip_service http://${TRIP_SERVICE_HOST}:3002;
 
   location /api/driver/ {
     rewrite ^/api/driver/(.*)$ /$1 break;
