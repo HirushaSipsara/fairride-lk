@@ -1,0 +1,52 @@
+# Day 3 only: a simple Postgres so the services can start.
+# Day 4 replaces this with a StatefulSet, a disk (PVC) and a Secret for the password.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: fairride
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate          # never run two databases on the same data
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          env:
+            - name: POSTGRES_USER
+              value: fairride
+            - name: POSTGRES_PASSWORD
+              value: fairride          # Day 4: moves into a Secret
+          ports:
+            - containerPort: 5432
+          volumeMounts:
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d
+            - name: data
+              mountPath: /var/lib/postgresql/data
+      volumes:
+        - name: init
+          configMap:
+            name: postgres-init    # postgres-init.yaml
+        - name: data
+          emptyDir: {}             # Day 3: data is lost when the pod is deleted
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: fairride
+spec:
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+      targetPort: 5432

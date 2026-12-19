@@ -1,0 +1,10 @@
+# The same SQL as db/init.sql. Postgres runs it once, on its first start with an empty disk.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init
+  namespace: fairride
+data:
+  init.sql: |
+    CREATE DATABASE driver_db;
+    CREATE DATABASE trip_db;

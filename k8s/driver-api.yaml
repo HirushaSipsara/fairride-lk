@@ -1,0 +1,50 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: driver-api
+  namespace: fairride
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: driver-api
+  template:
+    metadata:
+      labels:
+        app: driver-api
+    spec:
+      containers:
+        - name: driver-api
+          image: ghcr.io/hirushasipsara/fairride-driver-api   # tag comes from kustomization.yaml
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: PORT
+              value: "3001"
+            - name: DATABASE_URL
+              value: postgres://fairride:fairride@postgres:5432/driver_db
+            - name: ADMIN_TOKEN
+              value: change-me-admin       # Day 4: Secret
+            - name: INTERNAL_TOKEN
+              value: change-me-internal    # Day 4: Secret
+            - name: PUBLIC_URL
+              value: http://localhost:8080
+          ports:
+            - containerPort: 3001
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: driver-api
+  namespace: fairride
+spec:
+  selector:
+    app: driver-api
+  ports:
+    - port: 3001
+      targetPort: 3001

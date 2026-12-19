@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: fairride
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: ghcr.io/hirushasipsara/fairride-web
+          imagePullPolicy: IfNotPresent
+          env:
+            # nginx's resolver does not use search domains, so give it full DNS names.
+            - name: DRIVER_API_HOST
+              value: driver-api.fairride.svc.cluster.local
+            - name: TRIP_SERVICE_HOST
+              value: trip-service.fairride.svc.cluster.local
+          ports:
+            - containerPort: 80
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: fairride
+spec:
+  selector:
+    app: web
+  ports:
+    - port: 80
+      targetPort: 80
