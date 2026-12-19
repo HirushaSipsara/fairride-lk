@@ -5,7 +5,7 @@ One entry per working day. Fill in **Done**, **How I checked** and **Evidence** 
 | Day | Goal | Status | Evidence |
 | --- | --- | --- | --- |
 | 1 | Jenkins in Docker, first pipeline: test and build | Done | PR #5, first green builds on `main` and `ci/jenkins` |
-| 2 | Trivy scan, credentials, push to GHCR | In progress: changes on branch `ci/day2` | [Day 2 guide (PDF)](guides/jenkins-day2-guide.pdf), [ADR 0006](decisions/0006-trivy-gate.md) |
+| 2 | Trivy scan, credentials, push to GHCR | Done | [Day 2 guide (PDF)](guides/jenkins-day2-guide.pdf), [ADR 0006](decisions/0006-trivy-gate.md) |
 | 3 | kind cluster and first manifests | Not started | |
 | 4 | ConfigMaps, Secrets, probes, Postgres StatefulSet | Not started | |
 | 5 | Traefik Ingress, metrics-server, HPA | Not started | |
@@ -43,22 +43,32 @@ endings, the [Jenkins runbook](runbooks/jenkins.md) and the [Day 1 guide (PDF)](
 **Problems:** (1) `docker exec jenkins docker ps` failed with `permission denied ... /var/run/docker.sock`. On Docker Desktop the socket is `srw-rw---- root:root` (gid 0) and the `jenkins` user (uid 1000) is not in group 0. Fix: `group_add: ["0"]` in `ci/jenkins/docker-compose.yml` (no need to run Jenkins as root). Checked: Jenkins 2.580.3 up, Docker client 29.10.2 / engine 29.1.3 reachable from Jenkins, `node:24-alpine` = v24.24.0. (2) First branch scan failed with `FATAL: Invalid scan credentials HirushaSipsara/****** to connect to https://api.github.com`. The token itself was valid (`curl` with it returned 200); the value saved in the Jenkins credential was wrong. Fix: Credentials → `github` → Update → clear the Password box, paste the token, save, Scan Repository Now.
 **Evidence:** PR #5; screenshot of the Pipeline Overview to add as `docs/images/day1-pipeline.png`.
 
-### Day 2: Trivy scan gate and push to GHCR (in progress)
+### Day 2: Trivy scan gate and push to GHCR (19 Dec 2026)
 
 **Done:** `Jenkinsfile` gains `TRIVY = aquasec/trivy:0.76.1`, a **Scan** stage (fails on fixable
 HIGH/CRITICAL CVEs in all 3 images, every branch) and a **Push** stage (`main` only, logs in to
 GHCR with the `ghcr` credential, pushes `sha-` tagged images), plus `docker logout` in
 `post { always }`. [ADR 0006](decisions/0006-trivy-gate.md) records the gate policy.
-**How I checked:** to fill in: Trivy result per image, branch build with Push skipped, gate failing
-on purpose with `node:16-alpine`, first GHCR tag = short commit of `main`.
+**How I checked:** ran Trivy by hand on the Day 1 images first (all three failed, see Problems).
+After the fix, `ci/day2` #2 and the PR build passed Scan with 0 fixable HIGH/CRITICAL in all three
+images, with Push skipped. Created the `ghcr` credential (classic token, `write:packages` only, made
+with `https://github.com/settings/tokens/new?scopes=write:packages` so GitHub does not add `repo`).
+Merged PR #8; `main` #9 pushed `fairride-driver-api`, `fairride-trip-service` and `fairride-web`
+tagged `sha-8ce6b48` (= short commit of `main`). The app still starts with the new images
+(`docker compose up`, all containers healthy, `/healthz` 200).
 **Problems:** the first `ci/day2` build went red at Scan, so the gate worked. The CVEs came from the
 base images, not our code: driver-api and trip-service 25 HIGH each (`tar` 7.5.22 bundled inside
 npm, plus busybox/ssl_client 1.38.0-r9), web 77 HIGH + 1 CRITICAL (brotli-libs, curl, expat,
 libxml2, openssl in `nginx:1.29-alpine`). `--pull` alone did not help, because the newest base images
 still had them. Fix: `apk upgrade --no-cache` in all three Dockerfiles, and remove npm/npx from the
 Node runtime images after `npm ci` (the app only needs `node`). Test images with these changes scanned
-0 HIGH / 0 CRITICAL.
-**Evidence:** to add: `docs/images/day2-ghcr-packages.png`, link to the first `main` build that pushed.
+0 HIGH / 0 CRITICAL. Also: (1) GitHub forces `repo` when you tick `write:packages` on a classic token;
+the prefilled URL above avoids it. (2) `main` #8 pushed two images, then GHCR answered `denied` on the
+brand-new `fairride-web` package; a re-run (#9, Restart from Stage) pushed all three. (3) Some builds
+and scans failed with `UnknownHostException: api.github.com` from the Clash VPN DNS on the PC; quit
+Clash before important builds. (4) Jenkins URL was unset (`unconfigured-jenkins-location` in GitHub
+check links); set it under Manage Jenkins → System.
+**Evidence:** PR #8; `main` build #9; packages at https://github.com/HirushaSipsara?tab=packages; screenshot to add as `docs/images/day2-ghcr-packages.png`.
 
 ## Entry template
 
