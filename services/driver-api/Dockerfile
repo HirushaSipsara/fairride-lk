@@ -1,8 +1,12 @@
 FROM node:24-alpine
 ENV NODE_ENV=production
+# Pick up Alpine security fixes that are newer than the base image (busybox, ssl_client...).
+RUN apk upgrade --no-cache
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev && npm cache clean --force
+# npm is only needed to install; remove it (and its bundled tar) from the runtime image.
+RUN npm ci --omit=dev && npm cache clean --force \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 COPY src ./src
 USER node
 

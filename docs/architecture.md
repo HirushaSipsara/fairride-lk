@@ -55,4 +55,4 @@ flowchart LR
 
 See [decisions/](decisions/) for the reasoning:
 Jenkins as main CI, a separate GitOps repo, Traefik as the Ingress controller,
-the official Postgres image in a StatefulSet, and Sealed Secrets for secrets in Git.
+the official Postgres image in a StatefulSet, Sealed Secrets for secrets in Git, and a Trivy scan gate before images are published.
