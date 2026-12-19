@@ -51,7 +51,13 @@ GHCR with the `ghcr` credential, pushes `sha-` tagged images), plus `docker logo
 `post { always }`. [ADR 0006](decisions/0006-trivy-gate.md) records the gate policy.
 **How I checked:** to fill in: Trivy result per image, branch build with Push skipped, gate failing
 on purpose with `node:16-alpine`, first GHCR tag = short commit of `main`.
-**Problems:** to fill in.
+**Problems:** the first `ci/day2` build went red at Scan, so the gate worked. The CVEs came from the
+base images, not our code: driver-api and trip-service 25 HIGH each (`tar` 7.5.22 bundled inside
+npm, plus busybox/ssl_client 1.38.0-r9), web 77 HIGH + 1 CRITICAL (brotli-libs, curl, expat,
+libxml2, openssl in `nginx:1.29-alpine`). `--pull` alone did not help, because the newest base images
+still had them. Fix: `apk upgrade --no-cache` in all three Dockerfiles, and remove npm/npx from the
+Node runtime images after `npm ci` (the app only needs `node`). Test images with these changes scanned
+0 HIGH / 0 CRITICAL.
 **Evidence:** to add: `docs/images/day2-ghcr-packages.png`, link to the first `main` build that pushed.
 
 ## Entry template
