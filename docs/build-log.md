@@ -100,7 +100,9 @@ new pod can get traffic before the app is listening. Probes come on Day 4. (3) P
 goes away with the pod. Day 4 moves it to a StatefulSet with a real disk. (4) The web image had Docker's DNS address
 (`127.0.0.11`) fixed in the nginx config, which does not exist in Kubernetes. It was changed in PR #10, before
 this deploy. (5) `git pull` stopped because an untracked copy of the Day 1 PDF was in the way. It was the same as the
-one in Git, so adding it with `git add` let the pull finish.
+one in Git, so adding it with `git add` let the pull finish. (6) The first Jenkins build of PR #11 failed
+with `Could not resolve host: github.com`. Clash was running on the PC, and it has caused this DNS error before. A few
+minutes later the same lookup worked, so a new build was enough.
 **Evidence:** PR #10; `main` build #12; the pods and the app before the break tests:
 
 ![Nodes and pods](images/day3-pods.png)
