@@ -5,7 +5,7 @@ One entry per working day. Fill in **Done**, **How I checked** and **Evidence** 
 | Day | Goal | Status | Evidence |
 | --- | --- | --- | --- |
 | 1 | Jenkins in Docker, first pipeline: test and build | Done | PR #5, first green builds on `main` and `ci/jenkins` |
-| 2 | Trivy scan, credentials, push to GHCR | Guide written, labs next | [Jenkins guide](guides/jenkins-days-1-2.md) |
+| 2 | Trivy scan, credentials, push to GHCR | In progress: changes on branch `ci/day2` | [Day 2 guide (PDF)](guides/jenkins-day2-guide.pdf), [ADR 0006](decisions/0006-trivy-gate.md) |
 | 3 | kind cluster and first manifests | Not started | |
 | 4 | ConfigMaps, Secrets, probes, Postgres StatefulSet | Not started | |
 | 5 | Traefik Ingress, metrics-server, HPA | Not started | |
@@ -42,6 +42,17 @@ endings, the [Jenkins runbook](runbooks/jenkins.md) and the [Day 1 guide (PDF)](
 **How I checked:** Jenkins 2.580.3 at `http://localhost:8090`; created the `github` credential (fine-grained token) and the `fairride-lk` multibranch job. The scan found a `Jenkinsfile` on `main` and `ci/jenkins`. `main` #1: SUCCESS, 3 images `sha-4b0e232`. `ci/jenkins` #1: SUCCESS, 3 images `sha-0297d0c`. GitHub shows the `continuous-integration/jenkins/branch` check on the commit. Tests: trip-service 4/4 passed; driver-api has 0 tests (green means nothing failed, not tested; adding tests is a follow-up).
 **Problems:** (1) `docker exec jenkins docker ps` failed with `permission denied ... /var/run/docker.sock`. On Docker Desktop the socket is `srw-rw---- root:root` (gid 0) and the `jenkins` user (uid 1000) is not in group 0. Fix: `group_add: ["0"]` in `ci/jenkins/docker-compose.yml` (no need to run Jenkins as root). Checked: Jenkins 2.580.3 up, Docker client 29.10.2 / engine 29.1.3 reachable from Jenkins, `node:24-alpine` = v24.24.0. (2) First branch scan failed with `FATAL: Invalid scan credentials HirushaSipsara/****** to connect to https://api.github.com`. The token itself was valid (`curl` with it returned 200); the value saved in the Jenkins credential was wrong. Fix: Credentials → `github` → Update → clear the Password box, paste the token, save, Scan Repository Now.
 **Evidence:** PR #5; screenshot of the Pipeline Overview to add as `docs/images/day1-pipeline.png`.
+
+### Day 2: Trivy scan gate and push to GHCR (in progress)
+
+**Done:** `Jenkinsfile` gains `TRIVY = aquasec/trivy:0.76.1`, a **Scan** stage (fails on fixable
+HIGH/CRITICAL CVEs in all 3 images, every branch) and a **Push** stage (`main` only, logs in to
+GHCR with the `ghcr` credential, pushes `sha-` tagged images), plus `docker logout` in
+`post { always }`. [ADR 0006](decisions/0006-trivy-gate.md) records the gate policy.
+**How I checked:** to fill in: Trivy result per image, branch build with Push skipped, gate failing
+on purpose with `node:16-alpine`, first GHCR tag = short commit of `main`.
+**Problems:** to fill in.
+**Evidence:** to add: `docs/images/day2-ghcr-packages.png`, link to the first `main` build that pushed.
 
 ## Entry template
 

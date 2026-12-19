@@ -13,7 +13,8 @@ pipeline {
   }
 
   environment {
-    REG = 'ghcr.io/hirushasipsara'
+    REG   = 'ghcr.io/hirushasipsara'
+    TRIVY = 'aquasec/trivy:0.76.1'
   }
 
   stages {
@@ -50,10 +51,42 @@ pipeline {
       }
     }
 
-    // Day 2 adds: stage('Scan') with Trivy, stage('Push') to GHCR (main only).
+    stage('Scan') {
+      steps {
+        sh '''
+          for s in driver-api trip-service web; do
+            docker run --rm \
+              -v /var/run/docker.sock:/var/run/docker.sock \
+              -v trivy-cache:/root/.cache/ \
+              $TRIVY image --exit-code 1 --severity HIGH,CRITICAL \
+                --ignore-unfixed --no-progress \
+                $REG/fairride-$s:$TAG
+          done
+        '''
+      }
+    }
+
+    stage('Push') {
+      when { branch 'main' }
+      steps {
+        withCredentials([usernamePassword(credentialsId: 'ghcr',
+                                          usernameVariable: 'GHCR_USER',
+                                          passwordVariable: 'GHCR_TOKEN')]) {
+          sh '''
+            echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+            for s in driver-api trip-service web; do
+              docker push $REG/fairride-$s:$TAG
+            done
+          '''
+        }
+      }
+    }
+
+    // Day 7: stage('Bump GitOps tag') goes here (main only).
   }
 
   post {
+    always  { sh 'docker logout ghcr.io || true' }
     success { echo "Built 3 images tagged ${env.TAG}" }
     failure { echo 'Build failed: open the red stage and read its log from the bottom up.' }
   }

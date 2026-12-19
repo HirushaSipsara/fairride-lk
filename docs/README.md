@@ -13,7 +13,7 @@ these docs show the DevOps work around it, step by step, with the reasons behind
 | [Build log](build-log.md) | What was built each day, how to check it works, and what went wrong. |
 | [Decisions](decisions/) | Architecture decision records (ADRs): one short file per important choice. |
 | [Runbooks](runbooks/) | Step-by-step guides for running the system: deploy, roll back, rotate secrets, restore Postgres. |
-| [Guides](guides/) | Learning guides with hands-on labs, one per topic. Start with [Jenkins from zero: Days 1 and 2](guides/jenkins-days-1-2.md) and the illustrated [Jenkins Day 1 guide (PDF)](guides/jenkins-day1-guide.pdf). |
+| [Guides](guides/) | Learning guides with hands-on labs, one per topic. Start with [Jenkins from zero: Days 1 and 2](guides/jenkins-days-1-2.md) and the illustrated [Day 1](guides/jenkins-day1-guide.pdf) and [Day 2](guides/jenkins-day2-guide.pdf) PDF guides. |
 
 ## How these docs are kept
 
