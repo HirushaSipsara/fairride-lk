@@ -11,8 +11,8 @@ resources:
   - web.yaml
 images:
   - name: ghcr.io/hirushasipsara/fairride-driver-api
-    newTag: sha-0000000
+    newTag: sha-d9bbea5
   - name: ghcr.io/hirushasipsara/fairride-trip-service
-    newTag: sha-0000000
+    newTag: sha-d9bbea5
   - name: ghcr.io/hirushasipsara/fairride-web
-    newTag: sha-0000000
+    newTag: sha-d9bbea5
